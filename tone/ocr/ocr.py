@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """N'Ko line OCR with tone marks (R1-c in docs/PLAN.md). No N'Ko OCR exists locally (tesseract has no nqo model,
 Apple Vision has no N'Ko), so we train one: synthetic lines rendered from our own toned text (tone/tagger.py splits)
-in every OFL N'Ko font we have, degraded to look like a 680p screen recording, read by a CNN + BiLSTM with CTC.
+in every freely licensed N'Ko font we have (tone/ocr/FONTS.md), degraded to look like a 680p screen recording, read by a CNN + BiLSTM with CTC.
 
 N'Ko is right to left: line images are flipped horizontally so the network reads in logical (code point) order.
 Targets are NFC code points, tone marks included, so OCR output feeds tone/tone_tier.py directly.
@@ -9,7 +9,7 @@ Targets are NFC code points, tone marks included, so OCR output feeds tone/tone_
   python3 ocr.py render  --text train.txt --fonts fonts/ --n 200000 --out synth/   (pickled shards of uint8 arrays)
   python3 ocr.py train   --synth synth/ --out ocr.pt [--steps 30000]
   python3 ocr.py eval    --ckpt ocr.pt --gt-dir dataset/                  (koussedia *.png + *.gt.txt, held out)
-  python3 ocr.py frames  --ckpt ocr.pt --frames frames/*.png --lexicon words.txt --out slides.jsonl
+  python3 ocr.py frames  --ckpt ocr.pt --frames frames/ --lexicon words.txt --out slides.jsonl [--region auto]
 """
 import argparse, glob, io, json, math, os, pickle, random, sys, time, unicodedata
 from pathlib import Path
@@ -39,28 +39,46 @@ def decode_ids(ids):
 
 # ---- rendering --------------------------------------------------------------------------------------------------
 def load_fonts(d):
-    """[(path, variation weight or None)] for every .ttf in d; variable fonts get several weights."""
+    """[(path, variation weight or None, covered code points)] for every .ttf/.otf in d; variable fonts get several
+    weights. A line is only ever rendered in a font that covers all of its characters (DejaVu lacks ߨ ߩ ߪ, and a
+    missing glyph would teach the model that an empty box reads as the letter)."""
+    from fontTools.ttLib import TTFont
     out = []
-    for p in sorted(glob.glob(os.path.join(d, '*.ttf'))):
+    for p in sorted(glob.glob(os.path.join(d, '*.ttf')) + glob.glob(os.path.join(d, '*.otf'))):
+        cov = frozenset(chr(c) for c in TTFont(p, lazy=True).getBestCmap()) | {' '}
         f = ImageFont.truetype(p, 32)
         try:
-            f.get_variation_axes(); out += [(p, w) for w in (400, 550, 700)]
+            f.get_variation_axes(); out += [(p, w, cov) for w in (400, 550, 700)]
         except Exception:
-            out.append((p, None))
+            out.append((p, None, cov))
     return out
 
 
 def render_line(text, font_spec, rng):
-    p, wght = font_spec; size = rng.randint(22, 56)
+    p, wght, _ = font_spec; size = rng.randint(22, 56)
     font = ImageFont.truetype(p, size, layout_engine=ImageFont.Layout.RAQM)
     if wght: font.set_variation_by_axes([wght])
+    stroke = 1 if rng.random() < 0.15 else 0                      # faux bold: thicker strokes and marks
     d = ImageDraw.Draw(Image.new('L', (8, 8)))
-    l, t, r, b = d.textbbox((0, 0), text, font=font, direction='rtl', language='nqo')
+    l, t, r, b = d.textbbox((0, 0), text, font=font, direction='rtl', language='nqo', stroke_width=stroke)
     pad = int(size * rng.uniform(0.15, 0.5))
     bg = rng.randint(200, 255); fg = rng.randint(0, 70)
     im = Image.new('L', (r - l + 2 * pad, b - t + 2 * pad), bg)
-    ImageDraw.Draw(im).text((pad - l, pad - t), text, font=font, fill=fg, direction='rtl', language='nqo')
-    return degrade(im, rng)
+    ImageDraw.Draw(im).text((pad - l, pad - t), text, font=font, fill=fg, direction='rtl', language='nqo',
+                            stroke_width=stroke, stroke_fill=fg)
+    return degrade(warp(im, bg, rng), rng)
+
+
+def warp(im, bg, rng):
+    """Geometry a single font never shows: horizontal stretch, slight rotation and shear, so the position of a mark
+    relative to its letter varies the way it does across type designs."""
+    if rng.random() < 0.6: im = im.resize((max(8, int(im.width * rng.uniform(0.8, 1.25))), im.height), Image.BILINEAR)
+    if rng.random() < 0.4:
+        sh = rng.uniform(-0.15, 0.15)
+        im = im.transform((im.width + int(abs(sh) * im.height), im.height), Image.AFFINE,
+                          (1, sh, -sh * im.height if sh > 0 else 0, 0, 1, 0), Image.BILINEAR, fillcolor=bg)
+    if rng.random() < 0.4: im = im.rotate(rng.uniform(-1.5, 1.5), Image.BILINEAR, expand=True, fillcolor=bg)
+    return im
 
 
 def degrade(im, rng):
@@ -88,8 +106,9 @@ def cmd_render(a):
     for i in range(a.n):
         ws = rng.choice(lines).split(); n = rng.randint(2, 9); j = rng.randrange(max(1, len(ws) - n + 1))
         text = nfc(' '.join(ws[j:j + n]))
-        if not encode_text(text): continue
-        img = to_input(render_line(text, rng.choice(fonts), rng))
+        ok = [f for f in fonts if set(text) <= f[2]]
+        if not encode_text(text) or not ok: continue
+        img = to_input(render_line(text, rng.choice(ok), rng))
         if img.shape[1] // 4 < 1.2 * len(encode_text(text)) + 2: continue  # CTC needs a frame per target
         shard.append(((img * 255).astype(np.uint8), text))
         if len(shard) == 20000 or i == a.n - 1:
@@ -141,15 +160,20 @@ def cer(pairs):
             'base_cer': round(100 * eb / max(nb, 1), 2), 'lines': len(pairs)}
 
 
-def greedy(model, imgs, dev):
+def greedy(model, imgs, dev, conf=False):
+    """Greedy CTC reading of each image. conf=True also returns, per image, the mean top probability over the frames
+    that emit a character (1.0 for an empty reading): low values flag non-N'Ko text such as Arabic or Latin."""
     import torch
-    model.eval(); out = []
+    model.eval(); out, cs = [], []
     with torch.no_grad():
         for i in range(0, len(imgs), 32):
             x, _, _, _ = batchify([(im, 'ߊ') for im in imgs[i:i + 32]])
-            lg = model(x.to(dev)).argmax(-1).cpu().tolist()
-            for k, im in enumerate(imgs[i:i + 32]): out.append(nfc(decode_ids(lg[k][:im.shape[1] // 4])))
-    model.train(); return out
+            pr = model(x.to(dev)).softmax(-1).cpu(); pm, lg = pr.max(-1)
+            for k, im in enumerate(imgs[i:i + 32]):
+                n = im.shape[1] // 4; ids = lg[k][:n].tolist(); out.append(nfc(decode_ids(ids)))
+                emit = [pm[k][t].item() for t in range(n) if ids[t] != 0]
+                cs.append(round(sum(emit) / len(emit), 4) if emit else 1.0)
+    model.train(); return (out, cs) if conf else out
 
 
 def cmd_train(a):
@@ -228,19 +252,27 @@ def find_lines(gray, x0, x1, y0, y1):
 
 
 def cmd_frames(a):
+    """OCR every text line on lesson frames. --frames takes files or directories (searched recursively for .png; the
+    frame is recorded as its path relative to the directory, e.g. <video_id>/f_0001.png). --region x0,y0,x1,y1 or
+    'auto' (whole frame: lesson layouts vary, so non-N'Ko lines are kept and flagged by their confidence instead)."""
     m = load(a.ckpt); lex = set(l.strip() for l in open(a.lexicon, encoding='utf-8')) if a.lexicon else set()
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import tone_tier as T
+    frames = []
+    for f in a.frames:
+        if os.path.isdir(f): frames += [(p, os.path.relpath(p, f)) for p in sorted(glob.glob(os.path.join(f, '**', '*.png'), recursive=True))]
+        else: frames.append((f, os.path.basename(f)))
     out = open(a.out, 'w', encoding='utf-8'); tot = hit = 0
-    for f in sorted(a.frames):
-        g = Image.open(f).convert('L'); x0, y0, x1, y1 = [int(v) for v in a.region.split(',')]
+    for f, name in frames:
+        g = Image.open(f).convert('L')
+        x0, y0, x1, y1 = (0, 0, g.width, g.height) if a.region == 'auto' else [int(v) for v in a.region.split(',')]
         boxes = find_lines(g, x0, x1, y0, y1); crops = [to_input(g.crop(b)) for b in boxes]
-        hyps = greedy(m, [(c * 255).astype(np.uint8) for c in crops], 'cpu') if crops else []
-        for b, h in zip(boxes, hyps):
+        hyps, cs = greedy(m, [(c * 255).astype(np.uint8) for c in crops], 'cpu', conf=True) if crops else ([], [])
+        for b, h, c in zip(boxes, hyps, cs):
             ws = [w for w in h.split() if any(ch in T.TBU for ch in w)]
             hw = sum(T.written_norm(w) in lex for w in ws); tot += len(ws); hit += hw
-            out.write(json.dumps({'frame': os.path.basename(f), 'box': [int(v) for v in b], 'text': h,
+            out.write(json.dumps({'frame': name, 'box': [int(v) for v in b], 'text': h, 'conf': c,
                                   'words': len(ws), 'lexicon_hits': hw}, ensure_ascii=False) + '\n')
-    print(json.dumps({'frames': len(a.frames), 'words': tot, 'lexicon_hit_pct': round(100 * hit / max(tot, 1), 2)}))
+    print(json.dumps({'frames': len(frames), 'words': tot, 'lexicon_hit_pct': round(100 * hit / max(tot, 1), 2)}))
 
 
 if __name__ == '__main__':

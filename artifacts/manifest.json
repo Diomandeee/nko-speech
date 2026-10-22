@@ -155,6 +155,61 @@
    "producer_machine": "mac4",
    "source": "tone/ocr OCR gate: slides_final.jsonl (ocr.py frames, 368 lines of lesson 1zNue0VHJJk), reader2_sample.jsonl (120 sampled crops), reader2_claude.jsonl (independent second reader), train_heldout.log; see tone/ocr/R1-OCR-REPORT.md",
    "created_at": "2026-10-22T17:45:00Z"
+  },
+  {
+   "name": "nko-ocr-crnn-v2-20261022",
+   "kind": "checkpoint",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoint/nko-ocr-crnn-v2-20261022/7682a0e23e97/ocr_v2.pt",
+   "sha256": "7682a0e23e97f5d6d833c246e6933d543b67e3cf749256e03bf62cdf893cdb42",
+   "bytes": 17373101,
+   "producer_commit": "e94ec74",
+   "producer_machine": "mac4",
+   "source": "tone/ocr/ocr.py train (this change: 7 fonts per tone/ocr/FONTS.md, faux bold + stretch/shear/rotation), 16,000 steps on 159,863 synthetic lines (ocr-synth/v2, seeds 11-14); see tone/ocr/R2-OCR-REPORT.md",
+   "created_at": "2026-10-22T21:23:00Z"
+  },
+  {
+   "name": "nko-ocr-v2-eval-20261022",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-ocr-v2-eval-20261022/c080bab25359/ocr-v2-eval.tar",
+   "sha256": "c080bab25359c3a8c492505984aae291149bb47512335b2cb15d6a6e8657f879",
+   "bytes": 93184,
+   "producer_commit": "e94ec74",
+   "producer_machine": "mac4",
+   "source": "OCR v2 evaluation: koussedia v0/v1 eval json (includes GPL-3.0 sample lines, internal only), slides_v2.jsonl (lesson 1zNue0VHJJk), train and eval logs",
+   "created_at": "2026-10-22T21:30:00Z"
+  },
+  {
+   "name": "legacy-nko-brain-scanner-hd2-20261022",
+   "kind": "archive",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/archive/legacy-20261022/nko-brain-scanner-hd2.tar",
+   "sha256": "25595f22da0ec92c8c0cb97f650e6345c71276a42826ddb565c16121e96e9f60",
+   "bytes": 2717716480,
+   "producer_commit": "e94ec74",
+   "producer_machine": "mac5",
+   "source": "mac5:/Volumes/HD2/nko-brain-scanner/nko-brain-scanner (only full copy: papers incl. paper/final, experiments, pipeline incl. neologism generator + candidates + ankataa_with_nko; ._* and .DS_Store excluded). Archive only; Ankataa scrape has no license recorded. See docs/LINEAGE.md",
+   "created_at": "2026-10-22T20:40:51Z"
+  },
+  {
+   "name": "baba-lessons-ocr-v2-20261022",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/derived/baba-lessons-ocr-v2-20261022/2e5f4cc2c515/baba-lessons-ocr-v2.tar",
+   "sha256": "2e5f4cc2c515644a0fc238581e6530ae83ad4dced21650890cfb6bb18ef23f87",
+   "bytes": 106424320,
+   "producer_commit": "e94ec74",
+   "producer_machine": "mac4",
+   "source": "OCR v2 (ckpt 7682a0e23e97) over all Baba lesson frames (31,603 frames, 128 lessons with text lines): lessons_ocr_v2.jsonl (275,696 lines, sha256 e4e34bec0073...), the 4 shard files, logs and run script. Derived from Baba's videos; internal only.",
+   "created_at": "2026-10-22T23:45:00Z"
+  },
+  {
+   "name": "nko-lexicon-registry-v4-20261022",
+   "kind": "lexicon",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/lexicon/nko-lexicon-registry-v4-20261022/7cf430b93924/lexicon-reg-v4.tar",
+   "sha256": "7cf430b9392420df352a12099887aa9a57b2169d2b8f0a3bc3a9e660abd890e5",
+   "bytes": 74506240,
+   "producer_commit": "e94ec74",
+   "producer_machine": "mac4",
+   "source": "lexicon/registry.py chain, 4 versions (v1 nqowiki words, v2 nicolingua by file, v3 Baba OCR conf>=0.9 sha256 4617ed0ce0c7..., v4 coinages sha256 d302faa3e7a1...); verify ok. Contains nicolingua-derived counts and Ankataa-derived coinages: internal only.",
+   "created_at": "2026-10-22T23:45:00Z"
   }
  ]
 }
