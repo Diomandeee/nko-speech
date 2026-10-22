@@ -1,0 +1,17 @@
+{
+ "attested_keys": 33194,
+ "tune": {
+  "rows": 1114,
+  "chars": 37697,
+  "cer_rules_vs_canonical": 0.27,
+  "rows_where_lexicon_changes_reference": 40,
+  "translit_rows": 1110,
+  "cer_translit_vs_canonical": 14.86
+ },
+ "dev": {
+  "rows": 600,
+  "chars": 27046,
+  "cer_rules_vs_canonical": 0.12,
+  "rows_where_lexicon_changes_reference": 17
+ }
+}
