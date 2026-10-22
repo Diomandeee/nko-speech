@@ -23,12 +23,16 @@ This file was the repo's first gated change (task `nko-speech-onboarding`).
    `bash tools/subscribe-repo.sh staging '<task-id>--claude-<session8>'`
 4. Push the branch to the fork's main: `~/.config/foundry/bin/foundry-push '<task-id>--claude-<session8>' <branch>:main`
 5. Read the verdict:
-   `cd ~/Developer/foundry-integration/source && npx wrangler d1 execute foundry-decisions-staging --remote --command "select id,task_id,decision,reason from decisions order by id desc limit 3"`
+   `cd ~/Developer/foundry-integration/source && npx wrangler d1 execute foundry-decisions-staging --remote --json --command "select id,task_id,verdict,reason,merged_sha from decisions where task_id='<task-id>' order by id desc limit 1"`
+   (columns are `verdict` and `merged_sha`; there is no `decision` column)
 6. On MERGE, fast-forward and mirror:
    `~/.config/foundry/bin/foundry-fetch nko-speech main:refs/remotes/foundry/main && git checkout main && git merge --ff-only foundry/main && git push origin main`
 
 7. After a confirmed MERGE (decision row says merge and gated main contains merged_sha), keep the unsquashed commits and delete the fork, which also kills its write token:
-   `~/.config/foundry/bin/foundry-fetch '<fork>' main:refs/remotes/fork/main && git push origin refs/remotes/fork/main:refs/heads/history/<task-id>-<yyyymmdd>`
+   `~/.config/foundry/bin/foundry-fetch '<fork>' '+main:refs/remotes/fork/main'` (the `+` forces the update: without it
+   a second task reuses the previous fork's tip, which happened on 2026-10-22 and had to be repaired by hand), then
+   check `git rev-parse --short fork/main` equals the `@<sha>` in the merge commit subject (`git log -1 --format=%s main`),
+   then `git push origin refs/remotes/fork/main:refs/heads/history/<task-id>-<yyyymmdd>`
    `cd ~/Developer/foundry-integration/source && npx wrangler artifacts repos delete '<fork>' --namespace foundry-staging --force`
    Never delete the base repo `nko-speech`, or a fork whose decision is not MERGE.
 
