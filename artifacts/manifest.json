@@ -131,7 +131,7 @@
    "bytes": 35119345,
    "producer_commit": "667ef89",
    "producer_machine": "mac4",
-   "source": "tone/tagger.py train --data tone-data --epochs 4 (DEVICE=cpu THREADS=6), best-on-dev checkpoint after epoch 3 (dev TBU error 8.10%); Mac4 rebooted during epoch 4; TEST in tone/results/tagger_result.json",
+   "source": "tone/tagger.py train --data tone-data --epochs 4 (DEVICE=cpu THREADS=6), best-on-dev checkpoint after epoch 3 (dev TBU error 8.10%); a planned Mac4 reboot stopped epoch 4; TEST in tone/results/tagger_result.json",
    "created_at": "2026-10-22T17:10:00Z"
   },
   {
