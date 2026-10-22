@@ -1,5 +1,39 @@
 {
  "schema": "nko-speech.artifacts.v1",
  "bucket": "gs://fleet-backup-648527652351/projects/nko-speech",
- "artifacts": []
+ "artifacts": [
+  {
+   "name": "nqowiki-20261022",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/nqowiki-20261022/7ec5100411d6/nqowiki.xml.bz2",
+   "sha256": "7ec5100411d684d1bfd223f3efa9228e6913d5b2bc53e3ce44d68ec692632b8a",
+   "bytes": 2103901,
+   "producer_commit": "7360531",
+   "producer_machine": "mac4",
+   "source": "https://dumps.wikimedia.org/nqowiki/latest/nqowiki-latest-pages-articles.xml.bz2 fetched 2026-10-22 (CC BY-SA 4.0); the source of truth for R1 orthography",
+   "created_at": "2026-10-22T03:40:00Z"
+  },
+  {
+   "name": "nqowiki-words-20261022",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/nqowiki-words-20261022/84541dff9fd1/nqowiki_words.json",
+   "sha256": "84541dff9fd136e5610f8e72a338af059f5bea55ec1e61980d619419e0949c6a",
+   "bytes": 1563741,
+   "producer_commit": "7360531",
+   "producer_machine": "mac4",
+   "source": "N'Ko-script word counts [[word, count], ...] from nqowiki-20261022 article text (897,753 tokens, 62,827 types); input to labels/nko_lexicon.py build",
+   "created_at": "2026-10-22T03:40:00Z"
+  },
+  {
+   "name": "nko-lexicon-20261022",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/nko-lexicon-20261022/db05e37d9a30/lexicon.json",
+   "sha256": "db05e37d9a306827ba570d1212189658ae3ad5a84d2e0edba5f9d5f89f0f22c9",
+   "bytes": 2253618,
+   "producer_commit": "7360531",
+   "producer_machine": "mac4",
+   "source": "labels/nko_lexicon.py build --words nqowiki_words.json (33,677 Latin keys -> attested N'Ko spellings with counts); --lexicon input for labels/latin_to_nko.py",
+   "created_at": "2026-10-22T03:40:00Z"
+  }
+ ]
 }
