@@ -21,3 +21,5 @@ DerivedData/
 
 # eval references live in GCS (artifacts/manifest.json, kind eval); fetch with scripts/fetch-artifacts.sh
 eval/*.jsonl
+tone/ocr/results/*.jsonl
+tone/ocr/results/*.log

@@ -1,0 +1,9 @@
+{
+ "metrics": {
+  "cer": 6.91,
+  "mark_seq_er": 17.06,
+  "base_cer": 3.94,
+  "lines": 560
+ },
+ "note": "samples omitted: koussedia text is GPL-3.0, used for evaluation only"
+}

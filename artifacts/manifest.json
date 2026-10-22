@@ -111,6 +111,50 @@
    "producer_machine": "mac4",
    "source": "eval/build_eval.py: 600 clips, id/latin/nko_canonical/nko_rules; see eval/README.md",
    "created_at": "2026-10-22T15:10:00Z"
+  },
+  {
+   "name": "nko-ocr-crnn-20261022",
+   "kind": "checkpoint",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-ocr-crnn-20261022/543a1b368257/ocr.pt",
+   "sha256": "543a1b368257e67b5e51a2638f730ee5552160ab345717fd9e4273d7ec2d8b8d",
+   "bytes": 17372839,
+   "producer_commit": "667ef89",
+   "producer_machine": "mac4",
+   "source": "tone/ocr/ocr.py train --steps 12000 on 120k synthetic lines (tone-data/train.txt; Noto Sans NKo, Noto Sans NKo Unjoined, Conakry); see tone/ocr/R1-OCR-REPORT.md",
+   "created_at": "2026-10-22T16:35:00Z"
+  },
+  {
+   "name": "nko-tone-tagger-20261022",
+   "kind": "checkpoint",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-tagger-20261022/2cf99b6019aa/tagger.pt",
+   "sha256": "2cf99b6019aa063d4336d313e989d2c7b205aab77d76548fc99c8ecd5682bb58",
+   "bytes": 35119345,
+   "producer_commit": "667ef89",
+   "producer_machine": "mac4",
+   "source": "tone/tagger.py train --data tone-data --epochs 4 (DEVICE=cpu THREADS=6), best-on-dev checkpoint after epoch 3 (dev TBU error 8.10%); Mac4 rebooted during epoch 4; TEST in tone/results/tagger_result.json",
+   "created_at": "2026-10-22T17:10:00Z"
+  },
+  {
+   "name": "nko-e2-tbus-ep3-20261022",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-e2-tbus-ep3-20261022/2190497f678a/e2-ep3.tar",
+   "sha256": "2190497f678a230ec2ee42af9e2497898387d655600972a984666523af066eff",
+   "bytes": 3323904,
+   "producer_commit": "667ef89",
+   "producer_machine": "mac4",
+   "source": "tone/pitch_evidence.py run (tune 1,114 + dev 600 clips) with tagger nko-tone-tagger-20261022: per-TBU label, p, F0 (st), span; tune/dev _e2.json and _explore.json; see tone/R1-TONE-REPORT.md",
+   "created_at": "2026-10-22T17:30:00Z"
+  },
+  {
+   "name": "nko-ocr-gate-20261022",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-ocr-gate-20261022/2684a67c748d/ocr-gate-results.tar",
+   "sha256": "2684a67c748d19778b9ff16d8057a00020a80b0b53a0a1e8651286613ccb19b8",
+   "bytes": 80896,
+   "producer_commit": "667ef89",
+   "producer_machine": "mac4",
+   "source": "tone/ocr OCR gate: slides_final.jsonl (ocr.py frames, 368 lines of lesson 1zNue0VHJJk), reader2_sample.jsonl (120 sampled crops), reader2_claude.jsonl (independent second reader), train_heldout.log; see tone/ocr/R1-OCR-REPORT.md",
+   "created_at": "2026-10-22T17:45:00Z"
   }
  ]
 }

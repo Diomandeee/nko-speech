@@ -1,0 +1,24 @@
+{
+ "dev_tbu_error": 8.1,
+ "epoch": 3,
+ "wiki": {
+  "tbu_error": 9.73,
+  "marked_tbu_error": 10.98,
+  "elision_error": 9.27,
+  "word_acc": 85.95,
+  "ambiguous_word_acc": 86.83,
+  "tbus": 72536,
+  "words": 41787,
+  "ambiguous_words": 36046
+ },
+ "baba": {
+  "tbu_error": 7.23,
+  "marked_tbu_error": 7.87,
+  "elision_error": 6.55,
+  "word_acc": 90.62,
+  "ambiguous_word_acc": 90.81,
+  "tbus": 111955,
+  "words": 72403,
+  "ambiguous_words": 61725
+ }
+}

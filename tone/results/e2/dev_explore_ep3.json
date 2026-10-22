@@ -1,0 +1,30 @@
+{
+ "thr0.8": {
+  "within_word": {
+   "pairs": 30,
+   "acc": 43.33
+  },
+  "across_words": {
+   "pairs": 630,
+   "acc": 53.17
+  },
+  "auc_without_last_word": 0.5291451891196054,
+  "auc_word_initial": 0.5216361826179321,
+  "auc_none_vs_low": 0.5635599156363074,
+  "auc_high_vs_none": 0.4640625746772855
+ },
+ "thr0.95": {
+  "within_word": {
+   "pairs": 4,
+   "acc": 25.0
+  },
+  "across_words": {
+   "pairs": 348,
+   "acc": 56.61
+  },
+  "auc_without_last_word": 0.5549151634982562,
+  "auc_word_initial": 0.5451946886825675,
+  "auc_none_vs_low": 0.5967981050745766,
+  "auc_high_vs_none": 0.4534144498025314
+ }
+}

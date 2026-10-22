@@ -8,6 +8,7 @@ vowels restored), labels sit on TBUs only, and Baba's own writing (nicolingua-00
   python3 tagger.py splits   --v1 <dir with train/dev/test.txt> --nicolingua <dir> --out <data dir>
   python3 tagger.py baselines --data <data dir>
   python3 tagger.py train    --data <data dir> [--epochs 8]          (DEVICE, THREADS, HID, LAYERS env)
+  python3 tagger.py test     --data <data dir> --ckpt tagger.pt     (TEST splits for a saved checkpoint)
   python3 tagger.py predict  --ckpt tagger.pt < segment lines        (jsonl: per TBU label + probabilities)
 """
 import argparse, collections, hashlib, json, math, os, random, sys, time
@@ -190,7 +191,7 @@ def cmd_train(a):
     def dev_err():
         preds = predict_seg(model, [line_pairs(s)[0] for s in dv], cid, lvocab, dev)
         return evaluate(dv, [[l for l, _ in p] for p in preds], set())['tbu_error']
-    best, best_state, t0 = 1e9, None, time.time()
+    best, best_epoch, best_state, t0 = 1e9, 0, None, time.time()
     for ep in range(a.epochs):
         idx = list(range(len(trw))); random.shuffle(idx); idx.sort(key=lambda i: len(trw[i][0]))
         chunks = [idx[i:i + 64] for i in range(0, len(idx), 64)]; random.shuffle(chunks); tot = n = 0
@@ -205,23 +206,35 @@ def cmd_train(a):
             if n % 200 == 0: print(f'  epoch {ep + 1} step {n}/{len(chunks)} loss {tot / n:.4f} ({time.time() - t0:.0f}s)', flush=True)
         e = dev_err(); print(f'epoch {ep + 1}: loss {tot / n:.4f} dev TBU error {e:.2f}% ({time.time() - t0:.0f}s)', flush=True)
         if e < best:
-            best = e; best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            best, best_epoch = e, ep + 1; best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
             torch.save({'state': best_state, 'cvocab': cvocab, 'lvocab': lvocab, 'epoch': ep + 1, 'dev_tbu_error': best,
                         'hid': int(os.environ.get('HID', '384')), 'layers': int(os.environ.get('LAYERS', '3'))},
                        Path(a.data) / 'tagger.pt')
     model.load_state_dict(best_state)
-    amb = {k for k, v in train_lexicon(tr).items() if len(v) >= 2}; res = {'dev_tbu_error': best}
+    run_tests(model, cid, lvocab, a.data, tr, dev, {'dev_tbu_error': best, 'epoch': best_epoch})
+
+
+def run_tests(model, cid, lvocab, data, tr, dev, res):
+    """Scores a tagger on every TEST split and writes data/tagger_result.json (ambiguous words = 2+ labelings in train)."""
+    amb = {k for k, v in train_lexicon(tr).items() if len(v) >= 2}
     for ts in TEST_SETS:
-        te = read(a.data, f'test_{ts}')
+        te = read(data, f'test_{ts}')
         preds = predict_seg(model, [line_pairs(s)[0] for s in te], cid, lvocab, dev)
         res[ts] = evaluate(te, [[l for l, _ in p] for p in preds], amb); print('TEST', ts, res[ts], flush=True)
-    json.dump(res, open(Path(a.data) / 'tagger_result.json', 'w'), indent=1)
+    json.dump(res, open(Path(data) / 'tagger_result.json', 'w'), indent=1)
 
 
 def load_tagger(ckpt, device='cpu'):
     torch, nn, Tagger = torch_bits(); ck = torch.load(ckpt, map_location='cpu')
     m = Tagger(len(ck['cvocab']), len(ck['lvocab']), h=ck['hid'], L=ck['layers']); m.load_state_dict(ck['state'])
     return m.to(device), {c: i for i, c in enumerate(ck['cvocab'])}, ck['lvocab']
+
+
+def cmd_test(a):
+    """Re-scores a saved checkpoint (e.g. when training stopped before its last epoch) on the TEST splits."""
+    torch = torch_bits()[0]; torch.set_num_threads(int(os.environ.get('THREADS', '8')))
+    m, cid, lv = load_tagger(a.ckpt); ck = torch.load(a.ckpt, map_location='cpu')
+    run_tests(m, cid, lv, a.data, read(a.data, 'train'), 'cpu', {'dev_tbu_error': ck['dev_tbu_error'], 'epoch': ck['epoch']})
 
 
 def cmd_predict(a):
@@ -238,5 +251,7 @@ if __name__ == '__main__':
     x = s.add_parser('splits'); x.add_argument('--v1'); x.add_argument('--nicolingua'); x.add_argument('--out')
     x = s.add_parser('baselines'); x.add_argument('--data')
     x = s.add_parser('train'); x.add_argument('--data'); x.add_argument('--epochs', type=int, default=8)
+    x = s.add_parser('test'); x.add_argument('--data'); x.add_argument('--ckpt')
     x = s.add_parser('predict'); x.add_argument('--ckpt')
-    a = p.parse_args(); {'splits': cmd_splits, 'baselines': cmd_baselines, 'train': cmd_train, 'predict': cmd_predict}[a.cmd](a)
+    a = p.parse_args()
+    {'splits': cmd_splits, 'baselines': cmd_baselines, 'train': cmd_train, 'test': cmd_test, 'predict': cmd_predict}[a.cmd](a)

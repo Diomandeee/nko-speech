@@ -59,6 +59,14 @@ N'Ko Wikipedia word tokens and 99.95 to 100% of every nicolingua file; the resid
   Maninka-leaning written N'Ko differ in some lexical tones; CTC spans are peaky (±1 frame); F0 octave errors are cut
   at ±12 semitones.
 
+## E2b: next E2 round (pre-registered 2026-10-22, after the first E2 failed; see tone/R1-TONE-REPORT.md)
+
+Same measurement as E2 with three changes, fixed before any E2b number exists:
+- High = `߫` `߯` **or unmarked** (the first round's exploratory finding: unmarked TBUs pitch like high). Low unchanged.
+- Spans from an aligner at 20 ms or finer (or the R2 winner's own CTC alignments), not T1's 40 ms frames.
+- Sets: tune and dev as before, plus a Maninka read-speech set once an N'Ko head can align it.
+Pass rule unchanged: AUC >= 0.65 at confidence 0.8 on tune and dev, shuffle within 0.03 of 0.5, contrast >= 60%.
+
 ## E3: speech tone test set (built only if E2 passes and the OCR gate passes)
 
 Baba lesson speech tokens where three independent readers agree on the tone of a word: slide OCR (`tone/ocr`), the text

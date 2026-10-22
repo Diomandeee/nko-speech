@@ -69,6 +69,11 @@ bake-off keeps one toned-head arm as a measured control so the claim is tested o
 ## Phases (revised)
 
 ### R1 (CPU, Mac4), remaining work, in this order
+
+**Status 2026-10-22 (R1 measured):** E1 tagger TBU error 9.73% wiki / 7.23% Baba (word-lexicon baseline 15.86 /
+18.56). E2 FAILED its gate (AUC 0.58 tune, 0.53 dev vs 0.65): the tone tier ships text-only and E3 is not built;
+E2b is pre-registered in tone/EVAL.md. OCR gate passed (lexicon hit 80.22%, marked-tone agreement with an
+independent reader 91.35%). Reports: tone/R1-TONE-REPORT.md, tone/ocr/R1-OCR-REPORT.md, lm/R1-LM-REPORT.md.
 **R1-a. Plan + onboarding fix (text, one gate task).** This plan goes into the repo as `docs/PLAN.md` (front matter
 `status: plan`). `docs/ONBOARDING.md`: step 5 columns are `verdict, merged_sha` (not `decision`); step 7 fetch
 must force-update the ref (`+main:refs/remotes/fork/main`) and check `git rev-parse fork/main` equals the fork tip
