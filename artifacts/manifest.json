@@ -34,6 +34,83 @@
    "producer_machine": "mac4",
    "source": "labels/nko_lexicon.py build --words nqowiki_words.json (33,677 Latin keys -> attested N'Ko spellings with counts); --lexicon input for labels/latin_to_nko.py",
    "created_at": "2026-10-22T03:40:00Z"
+  },
+  {
+   "name": "nicolingua-0005-nqo",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/nicolingua-0005-nqo/c684e5728858/nicolingua-0005-nqo.tar",
+   "sha256": "c684e57288580b055a1c28c8730eb4b589b3e4e24018d62effe8cce6b5d77807",
+   "bytes": 38205440,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac1",
+   "source": "github.com/mdoumbouya/nicolingua-0005-nqo-nmt-resources @247e3677 data/*.nqo_Nkoo (19 files, CC BY-SA 4.0) + SHA256SUMS; toned N'Ko text incl. 12 MB of Baba Mamadi Diane's writing",
+   "created_at": "2026-10-22T14:40:00Z"
+  },
+  {
+   "name": "nko-tone-v1-20261020",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/nko-tone-v1-20261020/237b5abffdc1/nko-tone-v1-20261020.tar",
+   "sha256": "237b5abffdc15ea775595afe7a45f21b41eafb12966bf87fcae69ebccad287c0",
+   "bytes": 21121024,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac4",
+   "source": "Mac4 ~/Developer/nko-tone (2026-10-20, Program v2 task 5): train/dev/test.txt split v1 (Wikipedia + OLDI seed + nicolingua prompts), prep_and_baselines.py, train_tagger.py, tagger_bilstm.pt, tagger_result.json, train.log; input to tone/tagger.py splits",
+   "created_at": "2026-10-22T14:40:00Z"
+  },
+  {
+   "name": "nko-corpus-canonical-20261022",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/nko-corpus-canonical-20261022/422b513f7fbe/nko_corpus.jsonl.gz",
+   "sha256": "422b513f7fbe8ba5c10e9de38f5f18a48f94180e967448876017da16c210746e",
+   "bytes": 12590571,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac4",
+   "source": "labels/convert_corpus.py: pairs (290k minus validation) + kunkado human-reviewed train + jeli + T1 semi, Latin -> canonical N'Ko, leak-guarded vs tune/dev/bench_D; 307,714 sentences, stats in lm/results/nko_corpus.stats.json",
+   "created_at": "2026-10-22T14:55:00Z"
+  },
+  {
+   "name": "nko-lm-conv-20261022",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-lm-conv-20261022/8ead0fed92f1/nko_lm_conv.pkl",
+   "sha256": "8ead0fed92f14745a9901127352ee1eba581ed39c5c86f488e1a06bd13281e7d",
+   "bytes": 54257921,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac4",
+   "source": "lm/build_nko_lm.py conv: KN3 word trigram over nko-corpus-canonical-20261022 (lm_decode.KN3 pickle; import lm/lm_decode.py before loading)",
+   "created_at": "2026-10-22T14:55:00Z"
+  },
+  {
+   "name": "nko-lm-wide-20261022",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-lm-wide-20261022/7ff00f4eda00/nko_lm_wide.pkl",
+   "sha256": "7ff00f4eda00a1787d5aaebc5c99b8d3f19ee5f79f348beea46c1f25e3a67a65",
+   "bytes": 166341828,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac4",
+   "source": "lm/build_nko_lm.py wide: conv + tone/tagger.py train split (Wikipedia, nicolingua) projected to the segment tier",
+   "created_at": "2026-10-22T14:55:00Z"
+  },
+  {
+   "name": "nko-refs-tune-20261022",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-refs-tune-20261022/dca5591d09fa/tune_nko.jsonl",
+   "sha256": "dca5591d09fa9e8b3a179ed19e54f9777bb55b70b37f06360d1844144fe72355",
+   "bytes": 360828,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac4",
+   "source": "eval/build_eval.py: 1114 clips, id/latin/nko_canonical/nko_rules/nko_translit; see eval/README.md",
+   "created_at": "2026-10-22T15:10:00Z"
+  },
+  {
+   "name": "nko-refs-dev-20261022",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-refs-dev-20261022/107d2e84cf4a/dev_nko.jsonl",
+   "sha256": "107d2e84cf4a53b0bbc5e4c48a56e19b4b0ebd8f688b0ca8cfcd0a7fb418391d",
+   "bytes": 171835,
+   "producer_commit": "e0ed15a",
+   "producer_machine": "mac4",
+   "source": "eval/build_eval.py: 600 clips, id/latin/nko_canonical/nko_rules; see eval/README.md",
+   "created_at": "2026-10-22T15:10:00Z"
   }
  ]
 }

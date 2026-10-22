@@ -1,0 +1,62 @@
+{
+ "wiki/none": {
+  "tbu_error": 66.4,
+  "marked_tbu_error": 100.0,
+  "elision_error": 100.0,
+  "word_acc": 16.24,
+  "ambiguous_word_acc": 10.27,
+  "tbus": 72536,
+  "words": 41787,
+  "ambiguous_words": 36045
+ },
+ "wiki/majority": {
+  "tbu_error": 61.42,
+  "marked_tbu_error": 54.28,
+  "elision_error": 100.0,
+  "word_acc": 33.55,
+  "ambiguous_word_acc": 31.77,
+  "tbus": 72536,
+  "words": 41787,
+  "ambiguous_words": 36045
+ },
+ "wiki/word_lexicon": {
+  "tbu_error": 15.86,
+  "marked_tbu_error": 15.9,
+  "elision_error": 16.22,
+  "word_acc": 79.41,
+  "ambiguous_word_acc": 80.72,
+  "tbus": 72536,
+  "words": 41787,
+  "ambiguous_words": 36045
+ },
+ "baba/none": {
+  "tbu_error": 67.76,
+  "marked_tbu_error": 100.0,
+  "elision_error": 100.0,
+  "word_acc": 20.06,
+  "ambiguous_word_acc": 13.16,
+  "tbus": 111955,
+  "words": 72403,
+  "ambiguous_words": 61724
+ },
+ "baba/majority": {
+  "tbu_error": 58.69,
+  "marked_tbu_error": 53.24,
+  "elision_error": 100.0,
+  "word_acc": 40.12,
+  "ambiguous_word_acc": 37.42,
+  "tbus": 111955,
+  "words": 72403,
+  "ambiguous_words": 61724
+ },
+ "baba/word_lexicon": {
+  "tbu_error": 18.56,
+  "marked_tbu_error": 17.83,
+  "elision_error": 20.58,
+  "word_acc": 79.11,
+  "ambiguous_word_acc": 80.34,
+  "tbus": 111955,
+  "words": 72403,
+  "ambiguous_words": 61724
+ }
+}

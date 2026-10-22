@@ -1,5 +1,5 @@
 ---
-doc-status: plan
+status: plan
 project: nko-speech
 date: 2026-10-22
 revision: 2 (tone moved into the core; R1 lexicon, converter and artifacts already merged)
@@ -70,7 +70,7 @@ bake-off keeps one toned-head arm as a measured control so the claim is tested o
 
 ### R1 (CPU, Mac4), remaining work, in this order
 **R1-a. Plan + onboarding fix (text, one gate task).** This plan goes into the repo as `docs/PLAN.md` (front matter
-`doc-status: plan`). `docs/ONBOARDING.md`: step 5 columns are `verdict, merged_sha` (not `decision`); step 7 fetch
+`status: plan`). `docs/ONBOARDING.md`: step 5 columns are `verdict, merged_sha` (not `decision`); step 7 fetch
 must force-update the ref (`+main:refs/remotes/fork/main`) and check `git rev-parse fork/main` equals the fork tip
 named in the merge commit message before pushing the history branch (today's second run pushed the previous fork's
 tip; corrected by hand).

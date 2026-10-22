@@ -1,0 +1,52 @@
+{
+ "sources_lines": {
+  "baba_mamadi_diane_monolingual_001": 10175,
+  "baba_mamadi_diane_monolingual_002": 44210,
+  "baba_mamadi_diane_parallel_001": 24463,
+  "baba_mamadi_diane_parallel_002": 6218,
+  "baba_mamadi_diane_parallel_003": 21292,
+  "baba_mamadi_diane_parallel_004": 31765,
+  "djibrila_diane_parallel_001": 978,
+  "djibrila_diane_parallel_002": 148,
+  "djibrila_diane_parallel_003": 492,
+  "kalo_mory_diane_parallel_001": 6814,
+  "kalo_mory_diane_parallel_002": 3974,
+  "kalo_mory_diane_parallel_003": 3993,
+  "nafadji_sory_conde_monolingual_001": 128340,
+  "nafadji_sory_conde_parallel_001": 3603,
+  "nafadji_sory_conde_parallel_002": 2200,
+  "nafadji_sory_conde_parallel_003": 1079,
+  "nafadji_sory_conde_parallel_004": 718,
+  "solo_farabado_cisse_parallel_001": 1136,
+  "solo_farabado_cisse_parallel_002": 3038
+ },
+ "dev_wiki": {
+  "before_dedup": 1334,
+  "after": 1329,
+  "sha256": "98bcf6184193543dafef413568e89d1c9413ac2a09f1e4dcf7dbdf023096d9d9",
+  "tbus": 97813
+ },
+ "test_wiki": {
+  "before_dedup": 1383,
+  "after": 1376,
+  "sha256": "beddafbbe293f8d3cc308061f31ad4fbe9fa796987800b3a36c64c93359dda80",
+  "tbus": 72536
+ },
+ "dev_baba": {
+  "before_dedup": 5400,
+  "after": 5282,
+  "sha256": "5170274a87c15fe21ce7874baf5ee43b680d7f545a55bc4edb7b3782bfbd9ddf",
+  "tbus": 159197
+ },
+ "test_baba": {
+  "before_dedup": 4318,
+  "after": 4215,
+  "sha256": "7f1c5b085e9793aa25f68d0fad315cce83165c52cf76192078779a3f787610d8",
+  "tbus": 111955
+ },
+ "train": {
+  "after": 286342,
+  "sha256": "de36300ed6830aa23a0ca2685b1af90a94588de8b601c87c537355f00721143f",
+  "tbus": 7370960
+ }
+}

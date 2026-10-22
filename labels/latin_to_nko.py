@@ -13,7 +13,7 @@ Canonical form = valid N'Ko orthography without the tone layer:
   python3 latin_to_nko.py convert "a bɛ kan sigi la" [--lexicon lexicon.json]   # attested spelling first, rules after
   python3 latin_to_nko.py validate --lexicon lexicon.json      # agreement with attested Wikipedia spellings
 """
-import argparse, collections, json, re, sys
+import argparse, collections, json, re, sys, unicodedata
 
 VOW = {'a': 'ߊ', 'e': 'ߋ', 'i': 'ߌ', 'ɛ': 'ߍ', 'u': 'ߎ', 'o': 'ߏ', 'ɔ': 'ߐ'}
 CON = {'b': 'ߓ', 'p': 'ߔ', 't': 'ߕ', 'j': 'ߖ', 'c': 'ߗ', 'd': 'ߘ', 'r': 'ߙ', 's': 'ߛ', 'g': 'ߜ߭', 'f': 'ߝ',
@@ -41,7 +41,7 @@ def word_to_nko(w):
             else: out.append('ߒ')
         elif x in CON: out.append(CON[x])
         i += 1
-    return ''.join(out)
+    return unicodedata.normalize('NFC', ''.join(out))      # NFC: ߲ (class 220) before ߯ (230), as tone/tone_tier.py
 
 
 def split_plural(w):
@@ -51,16 +51,25 @@ def split_plural(w):
 
 
 def load_attested(lexicon_path, min_share=0.8):
-    """Latin key -> canonical attested form, kept only when Wikipedia agrees with itself (>= min_share of the word's
-    tokens canonicalize to the same form) and the key is 3+ letters (short function words depend on context)."""
+    """Latin key -> (canonical attested form, token count), kept only when Wikipedia agrees with itself (>= min_share
+    of the word's tokens canonicalize to the same form) and the key is 3+ letters (short function words depend on
+    context)."""
     out = {}
     for key, forms in json.load(open(lexicon_path, encoding='utf-8')).items():
         if len(key) < 3 or not re.fullmatch(r'[a-zɛɔɲ]+', key): continue
         votes = collections.Counter()
         for f, n in forms: votes[canonical_nko(f)] += n
         form, n = votes.most_common(1)[0]
-        if n >= min_share * sum(votes.values()): out[key] = form
+        if n >= min_share * sum(votes.values()): out[key] = (form, n)
     return out
+
+
+def attested_form(attested, w):
+    """Best-attested canonical spelling for a Latin word. Lexicon keys come from reading N'Ko back to Latin, where a
+    long vowel reads as a doubled vowel: mɔgɔ is mostly written ߡߐ߰ (key mɔɔ, 3,425 tokens) and only rarely with a
+    literal g (key mɔgɔ, 18). So both keys are looked up and the one with more tokens wins."""
+    hits = [attested[k] for k in dict.fromkeys((w, VG.sub(r'\1\1', w))) if k in attested]
+    return max(hits, key=lambda h: h[1])[0] if hits else None
 
 
 def convert(text, attested=None):
@@ -71,7 +80,7 @@ def convert(text, attested=None):
             a, b = tok.split("'", 1); n = word_to_nko(a) + JOIN + word_to_nko(b); words.append(n)
             prev_nasal = n.endswith((NAS, 'ߒ')); continue
         if tok in ('la', 'na') and prev_nasal: words.append('ߠߊ'); prev_nasal = False; continue
-        stem, pl = split_plural(tok); n = attested.get(stem) or word_to_nko(stem); words.append(n)
+        stem, pl = split_plural(tok); n = attested_form(attested, stem) or word_to_nko(stem); words.append(n)
         if pl: words.append('ߠߎ' if n.endswith((NAS, 'ߒ')) else 'ߟߎ')
         prev_nasal = (words[-1].endswith((NAS, 'ߒ')))
     return ' '.join(words)
@@ -99,7 +108,7 @@ def canonical_nko(w):
         out.append(x)
         if x[0] in NKO_C and i + 1 < len(t) and t[i + 1][0] in NKO_C:
             out.append(next((y for y in t[i + 2:] if y in NKO_V), ''))
-    return ''.join(out)
+    return unicodedata.normalize('NFC', ''.join(out))
 
 
 def cmd_validate(a):

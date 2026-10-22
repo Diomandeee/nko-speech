@@ -52,3 +52,11 @@ Rules alone agree with the canonicalized attested spelling on **94.05%** of 811,
 subcommand). The remaining top mismatches are context words (na/nu/ne after a nasal, handled in sentence conversion)
 and morphological ߣ/ߠ choices in -nnɛn words. Conversion uses the attested canonical form first when Wikipedia agrees
 with itself (>= 80% of a word's tokens, 3+ letters), rules otherwise.
+
+Fixes on 2026-10-22 (R1-d):
+- Output is NFC, so the nasal mark (combining class 220) always precedes ߯ (230): one target form for long nasal vowels,
+  the same as `tone/tone_tier.py`'s segment tier (which matches `canonical_nko` on 99.84% of Wikipedia tokens).
+- The attested lookup tries both the Latin word and its VgV-collapsed key and keeps the better-attested one. Before,
+  *mɔgɔ* took a rare literal-g spelling (key mɔgɔ, 18 tokens) over the common long vowel ߡߐ߰ (key mɔɔ, 3,425 tokens).
+  Rule agreement is unchanged at 94.05%; the lexicon now moves eval references by 0.27% (tune) and 0.12% (dev) CER
+  off pure rules, against 1.16% and 0.91% before.

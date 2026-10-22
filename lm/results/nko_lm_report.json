@@ -1,0 +1,34 @@
+{
+ "sentences": {
+  "conv": 306707,
+  "conv_leak_dropped": 1007,
+  "written": 286333,
+  "written_leak_dropped": 8
+ },
+ "conv": {
+  "tokens": 2856994,
+  "vocab": 53957,
+  "trigrams": 1280840,
+  "tune_nko": {
+   "ppl": 93.71,
+   "oov_pct": 1.0
+  },
+  "dev_nko": {
+   "ppl": 170.29,
+   "oov_pct": 1.91
+  }
+ },
+ "wide": {
+  "tokens": 7275689,
+  "vocab": 175538,
+  "trigrams": 3628989,
+  "tune_nko": {
+   "ppl": 120.64,
+   "oov_pct": 0.95
+  },
+  "dev_nko": {
+   "ppl": 220.32,
+   "oov_pct": 1.63
+  }
+ }
+}

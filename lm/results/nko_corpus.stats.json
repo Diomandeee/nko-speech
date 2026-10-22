@@ -1,0 +1,36 @@
+{
+ "pairs": {
+  "rows": 262423,
+  "kept": 257055,
+  "tokens": 2206640,
+  "attested_tokens": 751820,
+  "leak_dropped": 4425,
+  "empty": 943,
+  "attested_pct": 34.07
+ },
+ "kunkado": {
+  "rows": 21821,
+  "empty": 1174,
+  "kept": 20354,
+  "tokens": 223352,
+  "attested_tokens": 73732,
+  "leak_dropped": 293,
+  "attested_pct": 33.01
+ },
+ "jeli": {
+  "rows": 1495,
+  "kept": 1466,
+  "tokens": 27762,
+  "attested_tokens": 9065,
+  "leak_dropped": 29,
+  "attested_pct": 32.65
+ },
+ "semi": {
+  "rows": 29204,
+  "kept": 28839,
+  "tokens": 355062,
+  "attested_tokens": 119857,
+  "leak_dropped": 365,
+  "attested_pct": 33.76
+ }
+}
