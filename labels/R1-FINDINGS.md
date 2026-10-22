@@ -1,7 +1,7 @@
 ---
 status: current
 describes: [labels/nko_lexicon.py]
-verified_commit: pending
+verified_commit: 7360531
 owner_lane: nko-speech-ondevice-rebuild
 ---
 
@@ -45,3 +45,10 @@ rules (VgV -> long vowel, plural split). Uncovered words are everyday vocabulary
   word (ߞߵߊ߬ = ka + a), which the tone layer and a word-joining rule have to own.
 
 Next: `labels/latin_to_nko.py` (rules), its agreement with the lexicon, then N'Ko references for the eval sets.
+
+## Converter (`latin_to_nko.py`)
+
+Rules alone agree with the canonicalized attested spelling on **94.05%** of 811,951 attested word tokens (validate
+subcommand). The remaining top mismatches are context words (na/nu/ne after a nasal, handled in sentence conversion)
+and morphological ߣ/ߠ choices in -nnɛn words. Conversion uses the attested canonical form first when Wikipedia agrees
+with itself (>= 80% of a word's tokens, 3+ letters), rules otherwise.
