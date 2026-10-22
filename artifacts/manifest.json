@@ -1,0 +1,5 @@
+{
+ "schema": "nko-speech.artifacts.v1",
+ "bucket": "gs://fleet-backup-648527652351/projects/nko-speech",
+ "artifacts": []
+}
