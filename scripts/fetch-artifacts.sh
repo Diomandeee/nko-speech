@@ -24,7 +24,11 @@ for a in m["artifacts"]:
                 h.update(b)
         return h.hexdigest() == a["sha256"]
     if not ok():
-        subprocess.run(["gcloud", "storage", "cp", a["gs"], out], check=True)
+        # Stream with `storage cat` and rename only after our own sha256 check: on Mac1 (gcloud 550)
+        # `storage cp` downloads every byte, then hangs for hours finalizing the .gstmp file.
+        with open(out + ".part", "wb") as f:
+            subprocess.run(["gcloud", "storage", "cat", a["gs"]], stdout=f, check=True)
+        os.replace(out + ".part", out)
     if ok():
         print(f"ok  {a['name']}  {out}")
     else:

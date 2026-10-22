@@ -14,8 +14,8 @@ passes, and E3 is not built.
 ## E1: text tagger
 
 `tone/tagger.py train --data tone-data --epochs 4` on Mac4 CPU (6 threads, about 55 min per epoch). Dev TBU error by
-epoch: 10.78, 9.13, 8.10. Mac4 rebooted on its own at 12:59 EDT during epoch 4, so the run never reached its own
-test step. The best-on-dev checkpoint (epoch 3, saved before the reboot) was scored with the new
+epoch: 10.78, 9.13, 8.10. A planned Mac4 reboot test (fleet supervisor, 12:59 EDT) stopped the run during epoch 4,
+so it never reached its own test step. The best-on-dev checkpoint (epoch 3, saved before the reboot) was scored with the new
 `tagger.py test` subcommand. The one-cycle LR schedule was set for 4 epochs, so epoch 3 is not fully annealed; a
 complete run would likely be a little better. Checkpoint: manifest `nko-tone-tagger-20261022` (sha256 2cf99b60...).
 
