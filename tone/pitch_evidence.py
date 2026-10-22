@@ -250,10 +250,43 @@ def cmd_check(a):
     print(f'agree {c[True]} / {c[True] + c[False]}', bad.most_common(10))
 
 
+def cmd_analyze(a):
+    """Exploratory breakdowns of a run's TBU records (not part of the E2 pass rule): contrast accuracy for adjacent
+    high/low pairs inside one word vs across a word boundary, and AUC without each clip's last word (phrase-final
+    lowering), on word-initial syllables only, and unmarked TBUs against high and low."""
+    recs = [json.loads(l) for l in open(a.tbus, encoding='utf-8')]
+    by = collections.defaultdict(list)
+    for r in recs: by[r['utt']].append(r)
+    out = {}
+    for thr in (0.8, 0.95):
+        c = collections.Counter()
+        for rs in by.values():
+            last_wi = max(r['wi'] for r in rs)
+            for x, y in zip(rs, rs[1:]):
+                if x['p'] < thr or y['p'] < thr: continue
+                kind = 'within_word' if x['wi'] == y['wi'] else 'across_words'
+                if x['label'] in HIGH and y['label'] in LOW: c[kind + '_n'] += 1; c[kind + '_ok'] += x['f0'] > y['f0']
+                elif x['label'] in LOW and y['label'] in HIGH: c[kind + '_n'] += 1; c[kind + '_ok'] += x['f0'] < y['f0']
+        nf = [r for rs in by.values() for r in rs if r['wi'] < max(q['wi'] for q in rs) and r['p'] >= thr]
+        wi0 = [r for r in recs if r['ti'] == 0 and r['p'] >= thr]
+        out[f'thr{thr}'] = {
+            'within_word': {'pairs': c['within_word_n'], 'acc': round(100 * c['within_word_ok'] / max(c['within_word_n'], 1), 2)},
+            'across_words': {'pairs': c['across_words_n'], 'acc': round(100 * c['across_words_ok'] / max(c['across_words_n'], 1), 2)},
+            'auc_without_last_word': auc([r['f0'] for r in nf if r['label'] in HIGH], [r['f0'] for r in nf if r['label'] in LOW]),
+            'auc_word_initial': auc([r['f0'] for r in wi0 if r['label'] in HIGH], [r['f0'] for r in wi0 if r['label'] in LOW]),
+            # what an unmarked TBU sounds like (tone/EVAL.md: 'none' is its own class): F0 of none vs high and vs low
+            'auc_none_vs_low': auc([r['f0'] for r in recs if r['label'] == '' and r['p'] >= thr],
+                                   [r['f0'] for r in recs if r['label'] in LOW and r['p'] >= thr]),
+            'auc_high_vs_none': auc([r['f0'] for r in recs if r['label'] in HIGH and r['p'] >= thr],
+                                    [r['f0'] for r in recs if r['label'] == '' and r['p'] >= thr])}
+    print(json.dumps(out, indent=1)); json.dump(out, open(a.tbus.replace('_tbus.jsonl', '_explore.json'), 'w'), indent=1)
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); s = p.add_subparsers(dest='cmd', required=True)
     x = s.add_parser('run')
     for k in ('set', 'refs', 'logits', 'ckpt', 'out'): x.add_argument('--' + k)
     x.add_argument('--limit', type=int, default=0)
     x = s.add_parser('check'); x.add_argument('--refs')
-    a = p.parse_args(); {'run': cmd_run, 'check': cmd_check}[a.cmd](a)
+    x = s.add_parser('analyze'); x.add_argument('--tbus')
+    a = p.parse_args(); {'run': cmd_run, 'check': cmd_check, 'analyze': cmd_analyze}[a.cmd](a)

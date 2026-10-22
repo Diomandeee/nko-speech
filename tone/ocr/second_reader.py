@@ -5,7 +5,10 @@ The key is read from the environment (GOOGLE_API_KEY) and sent only as a request
 Input frames are from a public YouTube lesson.
 
 Agreement is measured where it means something: words whose segment tier (letters, nasal, length; tone/tone_tier.py)
-is identical in both readings, so the comparison isolates the tone marks.
+is identical in both readings, so the comparison isolates the tone marks. Unmarked TBUs dominate printed text, so the
+gate number is marked_tone_agreement_pct: agreement over TBUs where at least one reader sees a tone mark.
+Any reader can fill --out ({frame, box, reader2} per line); R1 used a Claude subagent that saw only the crops (see
+tone/ocr/R1-OCR-REPORT.md) because the Gemini key was out of free-tier quota.
 
   python3 second_reader.py --slides slides.jsonl --frames-dir frames/ --out reader2.jsonl [--model gemini-3.8-flash] [--sample 120]
   python3 second_reader.py --score --slides slides.jsonl --out reader2.jsonl
@@ -62,9 +65,9 @@ def read_all(a):
 
 def score(a):
     r1 = {(r['frame'], tuple(r['box'])): r['text'] for r in map(json.loads, open(a.slides, encoding='utf-8'))}
-    seg_same = words = tb = tb_agree = marked = 0
+    seg_same = words = tb = tb_agree = marked = either = either_agree = 0
     for r in map(json.loads, open(a.out, encoding='utf-8')):
-        if r['reader2'].startswith('<error'): continue
+        if r['reader2'].startswith('<error') or not r['reader2'].strip(): continue   # failed or nothing legible
         w1 = [w for w in r1[(r['frame'], tuple(r['box']))].split() if any(c in T.TBU for c in w)]
         w2 = [w for w in r['reader2'].split() if any(c in T.TBU for c in w)]
         s2 = {}
@@ -76,9 +79,11 @@ def score(a):
             if not s2[seg]: del s2[seg]
             for x, y in zip(labs, other):
                 tb += 1; tb_agree += x == y; marked += x not in ('', T.ELIDE)
+                if {x, y} - {'', T.ELIDE}: either += 1; either_agree += x == y   # a mark seen by at least one reader
     print(json.dumps({'ocr_words': words, 'words_same_segment_tier_pct': round(100 * seg_same / max(words, 1), 2),
                       'tbus_compared': tb, 'tone_label_agreement_pct': round(100 * tb_agree / max(tb, 1), 2),
-                      'marked_share_pct': round(100 * marked / max(tb, 1), 2)}))
+                      'marked_share_pct': round(100 * marked / max(tb, 1), 2), 'tbus_marked_by_either': either,
+                      'marked_tone_agreement_pct': round(100 * either_agree / max(either, 1), 2)}))
 
 
 if __name__ == '__main__':
