@@ -16,7 +16,7 @@ F0 moves the predicted way; declination-free). Per-label F0 means are reported f
   python3 pitch_evidence.py run --set dev --refs dev_refs.jsonl --logits dev_logits.npz --ckpt tagger.pt --out e2/
   python3 pitch_evidence.py run --set tune --refs tune_index.jsonl ...
 """
-import argparse, collections, io, json, os, random, re, sys
+import argparse, collections, hashlib, io, json, os, random, re, sys
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,7 @@ import latin_to_nko as L2N
 
 FRAME = 0.04
 HIGH, LOW = {'߫', '߯'}, {'߬', '߰'}
+HIGH_B = HIGH | {''}                                        # E2b/E2t: unmarked joins high
 KUNKADO = os.path.expanduser('~/.cache/huggingface/hub/datasets--RobotsMali--kunkado/snapshots/'
                              'be43c51b54962c4083b3350913d12e9317d9a46b/human-reviewed/test-{}-of-00002.parquet')
 
@@ -99,6 +100,74 @@ def ctc_align(lp, tgt):
     return first if all(f is not None for f in first) else None
 
 
+# ---- 20 ms aligner (E2b, E2t) ------------------------------------------------------------------------------------
+MMS_FRAME, MMS_SR = 0.02, 16000
+MMS_MAP = {'ɛ': 'e', 'ɔ': 'o', 'ɲ': 'n', 'ŋ': 'n'}         # one letter -> one label, so Latin indices stay valid
+
+
+def mms_load():
+    """torchaudio MMS_FA: wav2vec2 forced-alignment model, 20 ms frames, blank '-' = 0, 27 romanized letters."""
+    import torch, torchaudio
+    torch.set_num_threads(int(os.environ.get('E2_THREADS', '4')))
+    b = torchaudio.pipelines.MMS_FA
+    return b.get_model(with_star=False).eval(), b.get_dict(star=None)
+
+
+def mms_ids(latin, d):
+    """Latin letters (no spaces) -> MMS label ids, one per letter; None if a letter has no label."""
+    out = [d.get(MMS_MAP.get(c, c), 0) for c in latin]
+    return None if 0 in out else out
+
+
+def mms_logprobs(model, w, sr):
+    import torch, torchaudio
+    x = torch.from_numpy(np.ascontiguousarray(w, dtype=np.float32))[None]
+    if sr != MMS_SR: x = torchaudio.functional.resample(x, sr, MMS_SR)
+    with torch.inference_mode():
+        return model(x)[0][0].log_softmax(-1).numpy()      # the bundle already emits log-probs; this is a no-op guard
+
+
+def mms_first_frames(model, d, w, sr, la):
+    """E2b: forced alignment of a whole Latin reference; first frame of every character of la (a space gets the first
+    frame of the next letter, matching how cmd_run reads onsets). None if a letter is unmappable or alignment fails."""
+    letters = [i for i, c in enumerate(la) if c != ' ']
+    ids = mms_ids(''.join(la[i] for i in letters), d)
+    if ids is None: return None
+    f = ctc_align(mms_logprobs(model, w, sr), ids)
+    if f is None: return None
+    first = [None] * len(la)
+    for i, fr in zip(letters, f): first[i] = fr
+    for i in range(len(la) - 1, -1, -1):
+        if first[i] is None: first[i] = first[i + 1] if i + 1 < len(la) else f[-1]
+    return first
+
+
+def kw_align(lp, tgt):
+    """E2t: free-start, free-end CTC Viterbi of one word (tone/teacher/spot.py's keyword search, with a backtrace) on
+    log-probs normalised by each frame's best class. Returns [(first, last) frame] per target letter, or None."""
+    e = lp - lp.max(1, keepdims=True); Tn, L = len(e), len(tgt); S = 2 * L + 1
+    if Tn < L: return None
+    ext = np.zeros(S, np.int64); ext[1::2] = tgt
+    skip = np.zeros(S, bool)
+    for s in range(3, S, 2): skip[s] = ext[s] != ext[s - 2]
+    NEG = -1e9; a = np.full(S, NEG); bp = np.zeros((Tn, S), np.int8)   # 0 stay, 1 from s-1, 2 from s-2, 3 word starts here
+    best, bt = NEG, -1; ar = np.arange(S)
+    for t in range(Tn):
+        p1 = np.concatenate([[NEG], a[:-1]]); p2 = np.where(skip, np.concatenate([[NEG, NEG], a[:-2]]), NEG)
+        st = np.stack([a, p1, p2]); k = st.argmax(0); m = st[k, ar]
+        if m[1] < 0.0: m[1] = 0.0; k[1] = 3
+        a = m + e[t, ext]; bp[t] = k
+        if a[S - 2] > best: best, bt = a[S - 2], t
+    if bt < 0: return None
+    span, s = {}, S - 2
+    for t in range(bt, -1, -1):
+        if s % 2: j = s // 2; span[j] = (t, span[j][1] if j in span else t)
+        k = int(bp[t, s])
+        if k == 3: break
+        s -= k
+    return [span[j] for j in range(L)] if len(span) == L else None
+
+
 # ---- audio + pitch -----------------------------------------------------------------------------------------------
 def load_audio(src, row):
     import pyarrow.parquet as pq, soundfile as sf
@@ -141,21 +210,23 @@ def auc(pos, neg):
     return float((r[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 
-def metrics(recs, thr, rng, reps=200):
-    by = collections.defaultdict(list)
-    for r in recs: by[r['utt']].append(r)
+def metrics(recs, thr, rng, reps=200, high=HIGH, boot_key='utt', shuffles=50):
+    """high: the label set counted as high (E2: marked high only; E2b/E2t: marked high or unmarked).
+    boot_key: the unit the CI resamples (E2/E2b: utterance; E2t: lesson). Shuffles and pairs stay within 'utt'."""
+    by = collections.defaultdict(list); grp = collections.defaultdict(list)
+    for r in recs: by[r['utt']].append(r); grp[r[boot_key]].append(r)
     def hl(rs, key='label'):
-        h = [r['f0'] for r in rs if r[key] in HIGH and r['p'] >= thr]; l = [r['f0'] for r in rs if r[key] in LOW and r['p'] >= thr]
+        h = [r['f0'] for r in rs if r[key] in high and r['p'] >= thr]; l = [r['f0'] for r in rs if r[key] in LOW and r['p'] >= thr]
         return h, l
     h, l = hl(recs); out = {'thr': thr, 'n_high': len(h), 'n_low': len(l), 'auc': auc(h, l)}
-    utts = list(by)
+    utts = list(by); gs = list(grp)
     boots = []
     for _ in range(reps):
-        rs = [r for u in rng.choices(utts, k=len(utts)) for r in by[u]]; a = auc(*hl(rs))
+        rs = [r for g in rng.choices(gs, k=len(gs)) for r in grp[g]]; a = auc(*hl(rs))
         if a is not None: boots.append(a)
     out['auc_ci95'] = [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))] if boots else None
     sh = []
-    for _ in range(50):
+    for _ in range(shuffles):
         rs = []
         for u in utts:
             labs = [r['label'] for r in by[u]]; rng.shuffle(labs)
@@ -168,8 +239,8 @@ def metrics(recs, thr, rng, reps=200):
         rs = by[u]
         for x, y in zip(rs, rs[1:]):
             if x['p'] < thr or y['p'] < thr: continue
-            if x['label'] in HIGH and y['label'] in LOW: n += 1; ok += x['f0'] > y['f0']
-            elif x['label'] in LOW and y['label'] in HIGH: n += 1; ok += x['f0'] < y['f0']
+            if x['label'] in high and y['label'] in LOW: n += 1; ok += x['f0'] > y['f0']
+            elif x['label'] in LOW and y['label'] in high: n += 1; ok += x['f0'] < y['f0']
     out['contrast_pairs'] = n; out['contrast_acc'] = round(100 * ok / n, 2) if n else None
     return out
 
@@ -190,6 +261,8 @@ def cmd_run(a):
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     z = np.load(a.logits, allow_pickle=True); vocab = list(z['vocab']); vid = {c: i + 1 for i, c in enumerate(vocab)}
     model, cid, lv = TG.load_tagger(a.ckpt)
+    mms = mms_load() if a.aligner == 'mms' else None
+    frame = MMS_FRAME if mms else FRAME
     rows = rows_for(a.set, a.refs)[:a.limit or None]
     skip = collections.Counter(); recs = []
     for n_utt, r in enumerate(rows):
@@ -198,11 +271,13 @@ def cmd_run(a):
         if any(c not in vid for c in la): skip['oov_char'] += 1; continue
         words = la.split(' '); segs = [word_seg(w) for w in words]
         preds = TG.predict_seg(model, [' '.join(segs)], cid, lv, 'cpu')[0]
-        lg = z[key].astype(np.float32); lp = lg - np.log(np.exp(lg - lg.max(1, keepdims=True)).sum(1, keepdims=True)) - lg.max(1, keepdims=True)
-        first = ctc_align(lp, [vid[c] for c in la])
-        if first is None: skip['align_fail'] += 1; continue
         try: w, sr = load_audio(r['src'], r['row'])
         except Exception as e: skip['audio:' + type(e).__name__] += 1; continue
+        if mms: first = mms_first_frames(*mms, w, sr, la)
+        else:
+            lg = z[key].astype(np.float32); lp = lg - np.log(np.exp(lg - lg.max(1, keepdims=True)).sum(1, keepdims=True)) - lg.max(1, keepdims=True)
+            first = ctc_align(lp, [vid[c] for c in la])
+        if first is None: skip['align_fail'] += 1; continue
         t, f = f0_track(w, sr); st = normalize_f0(t, f)
         if st is None: skip['unvoiced'] += 1; continue
         off = k = 0; utt = []
@@ -216,9 +291,9 @@ def cmd_run(a):
                 # first character) to the next syllable's onset (or the character after the word)
                 c0 = off + (tb[ti - 1][1][-1] + 1 if ti else 0)
                 c1 = off + idx[-1] + 1
-                s0 = first[c0] * FRAME
-                s1 = (first[c1] * FRAME) if c1 < len(first) else len(w) / sr
-                s1 = min(max(s1, s0 + FRAME), s0 + 0.5)
+                s0 = first[c0] * frame
+                s1 = (first[c1] * frame) if c1 < len(first) else len(w) / sr
+                s1 = min(max(s1, s0 + frame), s0 + 0.5)
                 m = (t >= s0) & (t < s1) & ~np.isnan(st)
                 if m.sum() < 2: skip['tbu_unvoiced'] += 1; continue
                 utt.append({'utt': r['id'], 'word': wd, 'wi': wi, 'ti': ti, 'tbu': v, 'label': lab,
@@ -227,7 +302,8 @@ def cmd_run(a):
             off += len(wd) + 1
         recs += utt
         if (n_utt + 1) % 100 == 0: print(f'{n_utt + 1}/{len(rows)} utterances, {len(recs)} TBUs', flush=True)
-    with open(out / f'{a.set}_tbus.jsonl', 'w', encoding='utf-8') as fh:
+    tag = a.set + ('_mms' if mms else '')
+    with open(out / f'{tag}_tbus.jsonl', 'w', encoding='utf-8') as fh:
         for x in recs: fh.write(json.dumps(x, ensure_ascii=False) + '\n')
     rng = random.Random(0)
     per = collections.defaultdict(list)
@@ -236,8 +312,128 @@ def cmd_run(a):
            'per_label': {(k or 'none'): {'n': len(v), 'mean_st': round(float(np.mean(v)), 3), 'sd': round(float(np.std(v)), 3)}
                          for k, v in sorted(per.items(), key=lambda kv: -len(kv[1]))},
            'at_thr': [metrics(recs, thr, rng) for thr in (0.0, 0.8, 0.95)]}
-    json.dump(res, open(out / f'{a.set}_e2.json', 'w'), ensure_ascii=False, indent=1)
+    if mms:   # E2b (tone/EVAL.md): unmarked counts as high
+        res['aligner'] = 'MMS_FA 20 ms'; res['e2b_at_thr'] = [metrics(recs, thr, rng, high=HIGH_B) for thr in (0.0, 0.8, 0.95)]
+    json.dump(res, open(out / f'{tag}_e2.json', 'w'), ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False, indent=1))
+
+
+def teacher_hits(spot_dir, ids=None):
+    """E2t tokens: slide-word hits at or above the decoy threshold with a Latin spelling of 5+ letters, one per
+    (lesson, word, start time). Returns {lesson: [hit rows]}."""
+    th = json.load(open(f'{spot_dir}/summary.json'))['threshold']; out = {}
+    for fn in sorted(os.listdir(spot_dir)):
+        i = fn[:-6]
+        if not fn.endswith('.jsonl') or (ids and i not in ids): continue
+        seen, hits = set(), []
+        for l in open(f'{spot_dir}/{fn}', encoding='utf-8'):
+            r = json.loads(l)
+            if r['kind'] != 'slide' or r['score'] < th or len(r['latin']) < 5 or (r['word'], r['start_s']) in seen: continue
+            seen.add((r['word'], r['start_s'])); hits.append(r)
+        if hits: out[i] = hits
+    return out
+
+
+def teacher_lesson(job):
+    """One lesson of E2t: decode the audio, F0 over the whole lesson once, then per hit: tone tier of Baba's written
+    word, 20 ms keyword alignment in the hit span +-0.5 s, F0 normalised over the hit span +-3 s."""
+    i, audio_dir, hits = job
+    sys.path.insert(0, str(HERE / 'teacher')); from emit import read16
+    model, d = mms_load()
+    w = read16(f'{audio_dir}/{i}.mka'); dur = len(w) / MMS_SR
+    t, f = f0_track(w, MMS_SR)
+    half = hashlib.sha256(i.encode()).digest()[0] % 2
+    skip = collections.Counter(); recs = []
+    for h in hits:
+        seg, labs = T.decompose(h['word']); la = h['latin']; tb = latin_tbus(la)
+        if [v for v, _ in tb] != [u[0] for u in T.seg_units(seg) if u[0] in T.TBU] or len(tb) != len(labs):
+            skip['tbu_mismatch'] += 1; continue
+        ids = mms_ids(la, d)
+        if ids is None: skip['unmappable'] += 1; continue
+        a0 = max(0.0, h['start_s'] - 0.5); a1 = min(dur, h['end_s'] + 0.5)
+        sp = kw_align(mms_logprobs(model, w[int(a0 * MMS_SR):int(a1 * MMS_SR)], MMS_SR), ids)
+        if sp is None: skip['align_fail'] += 1; continue
+        c = (t >= h['start_s'] - 3) & (t < h['end_s'] + 3)
+        st = normalize_f0(t[c], f[c])
+        if st is None: skip['unvoiced'] += 1; continue
+        tc = t[c]; utt = f"{i}@{h['start_s']}"
+        for ti, ((v, idx), lab) in enumerate(zip(tb, labs)):
+            c0 = tb[ti - 1][1][-1] + 1 if ti else 0; c1 = idx[-1] + 1
+            s0 = a0 + sp[c0][0] * MMS_FRAME
+            s1 = a0 + (sp[c1][0] * MMS_FRAME if c1 < len(la) else (sp[-1][1] + 1) * MMS_FRAME + 0.08)
+            s1 = min(max(s1, s0 + MMS_FRAME), s0 + 0.5)
+            m = (tc >= s0) & (tc < s1) & ~np.isnan(st)
+            if m.sum() < 2: skip['tbu_unvoiced'] += 1; continue
+            recs.append({'utt': utt, 'lesson': i, 'half': half, 'word': h['word'], 'latin': la, 'ti': ti, 'tbu': v,
+                         'label': lab, 'p': 1.0, 'f0': round(float(st[m].mean()), 3), 'start': round(s0, 3),
+                         'end': round(s1, 3), 'voiced': int(m.sum())})
+    return i, recs, skip
+
+
+def cmd_teacher(a):
+    """E2t in tone/EVAL.md: Baba's written marks against his own voice saying the slide words."""
+    from multiprocessing import Pool
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    hits = teacher_hits(a.spot, set(a.ids) if a.ids else None)
+    jobs = [(i, a.audio, hs) for i, hs in sorted(hits.items(), key=lambda kv: -len(kv[1]))]
+    recs, skip = [], collections.Counter()
+    with Pool(a.workers) as pool, open(out / 'teacher_tbus.jsonl', 'w', encoding='utf-8') as fh:
+        for n, (i, rs, sk) in enumerate(pool.imap_unordered(teacher_lesson, jobs)):
+            recs += rs; skip.update(sk)
+            for x in rs: fh.write(json.dumps(x, ensure_ascii=False) + '\n')
+            print(f'{n + 1}/{len(jobs)} {i}: {len(rs)} TBUs', flush=True)
+    teacher_report(recs, {'lessons': len(hits), 'hits': sum(map(len, hits.values())), 'skips': dict(skip)}, out / 'teacher_e2t.json')
+
+
+def cross_word_null(recs, high, rng, reps=20):
+    """E2t2 control: every hit takes the label sequence of a random hit of a different written word with the same
+    number of TBU records. If the marks did not describe these words' pitch, the true labels would do no better."""
+    by = collections.defaultdict(list)
+    for r in recs: by[r['utt']].append(r)
+    pool = collections.defaultdict(list)
+    for u, rs in by.items(): pool[len(rs)].append(u)
+    aucs, accs = [], []
+    for _ in range(reps):
+        swapped = []
+        for rs in by.values():
+            for _ in range(50):
+                v = rng.choice(pool[len(rs)])
+                if by[v][0]['word'] != rs[0]['word']: break
+            else: continue                                   # no other word has this many TBU records
+            swapped += [dict(x, label=y['label']) for x, y in zip(rs, by[v])]
+        m = metrics(swapped, 0.0, rng, reps=0, high=high, boot_key='lesson', shuffles=0)
+        aucs.append(m['auc']); accs.append(m['contrast_acc'])
+    return {'auc': round(float(np.mean(aucs)), 4), 'auc_sd': round(float(np.std(aucs)), 4),
+            'contrast_acc': round(float(np.mean(accs)), 2)}
+
+
+def teacher_report(recs, meta, path):
+    """E2t and E2t2 numbers and verdicts from TBU records (tone/EVAL.md)."""
+    rng = random.Random(0)
+    per = collections.defaultdict(list)
+    for x in recs: per[x['label']].append(x['f0'])
+    halves = {}
+    for h in (0, 1):
+        rs = [r for r in recs if r['half'] == h]
+        halves[h] = dict(metrics(rs, 0.0, rng, high=HIGH_B, boot_key='lesson'), cross_word_null=cross_word_null(rs, HIGH_B, rng))
+    res = {'set': 'teacher', 'aligner': 'MMS_FA 20 ms', **meta,
+           'hits_with_tbus': len({r['utt'] for r in recs}), 'tbus': len(recs),
+           'per_label': {(k or 'none'): {'n': len(v), 'mean_st': round(float(np.mean(v)), 3), 'sd': round(float(np.std(v)), 3)}
+                         for k, v in sorted(per.items(), key=lambda kv: -len(kv[1]))},
+           'all': metrics(recs, 0.0, rng, high=HIGH_B, boot_key='lesson'),
+           'marked_high_only': metrics(recs, 0.0, rng, high=HIGH, boot_key='lesson'),
+           'half': halves}
+    core = lambda m: m['auc'] is not None and m['auc'] >= 0.65 and (m['contrast_acc'] or 0) >= 60
+    res['pass_e2t'] = all(core(m) and abs(m['shuffled_auc'] - 0.5) <= 0.03 for m in halves.values())
+    res['pass_e2t2'] = all(core(m) and abs(m['cross_word_null']['auc'] - 0.5) <= 0.03 for m in halves.values())
+    json.dump(res, open(path, 'w'), ensure_ascii=False, indent=1)
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+
+
+def cmd_teacher_stats(a):
+    """Recompute the E2t/E2t2 report from a teacher_tbus.jsonl (no audio pass)."""
+    recs = [json.loads(l) for l in open(a.tbus, encoding='utf-8')]
+    teacher_report(recs, {'lessons': len({r['lesson'] for r in recs})}, a.tbus.replace('_tbus.jsonl', '_e2t.json'))
 
 
 def cmd_check(a):
@@ -286,7 +482,11 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(); s = p.add_subparsers(dest='cmd', required=True)
     x = s.add_parser('run')
     for k in ('set', 'refs', 'logits', 'ckpt', 'out'): x.add_argument('--' + k)
-    x.add_argument('--limit', type=int, default=0)
+    x.add_argument('--limit', type=int, default=0); x.add_argument('--aligner', choices=('t1', 'mms'), default='t1')
+    x = s.add_parser('teacher')
+    for k in ('spot', 'audio', 'out'): x.add_argument('--' + k, required=True)
+    x.add_argument('--workers', type=int, default=3); x.add_argument('--ids', nargs='*')
+    x = s.add_parser('teacher-stats'); x.add_argument('--tbus', required=True)
     x = s.add_parser('check'); x.add_argument('--refs')
     x = s.add_parser('analyze'); x.add_argument('--tbus')
-    a = p.parse_args(); {'run': cmd_run, 'check': cmd_check, 'analyze': cmd_analyze}[a.cmd](a)
+    a = p.parse_args(); {'run': cmd_run, 'teacher': cmd_teacher, 'teacher-stats': cmd_teacher_stats, 'check': cmd_check, 'analyze': cmd_analyze}[a.cmd](a)

@@ -8,6 +8,8 @@
 #       time in <out_dir>/<video_id>/times.json (f_NNNN -> seconds; a slide is on screen until the next frame's time),
 #       checks every frame of the pass against the existing PNGs, and copies the audio stream
 #       unchanged to <audio_dir>/<video_id>.mka (the slide times and the audio share one clock).
+#       A lesson with no PNGs yet (first pass, e.g. lane baba-raw-v2) keeps this pass's frames, so one run gives frames,
+#       times and audio together.
 set -euo pipefail
 id=$1; out=$2/$id; tmp=$2/.video-$id; mode=${3:-}; adir=${4:-}
 FILTER="fps=1/10,mpdecimate=hi=64*12:lo=64*5:frac=0.33"
@@ -31,6 +33,7 @@ mkdir -p "$adir"
 mkdir -p "$tmp/g"
 ffmpeg -nostdin -hide_banner -i "$tmp/$id.mp4" -vf "$FILTER,showinfo" -fps_mode vfr "$tmp/g/f_%04d.png" 2> "$tmp/showinfo.txt"
 ffmpeg -nostdin -loglevel error -y -i "$tmp/$id.mp4" -vn -c:a copy "$adir/$id.mka"
+ls "$out"/f_*.png >/dev/null 2>&1 || cp "$tmp"/g/f_*.png "$out"/
 python3 - "$tmp" "$out" "$id" "$adir/$id.mka" <<'PY'
 import hashlib, json, os, re, subprocess, sys
 import numpy as np
