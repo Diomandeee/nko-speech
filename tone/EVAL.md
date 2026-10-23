@@ -66,6 +66,42 @@ Same measurement as E2 with three changes, fixed before any E2b number exists:
 - Spans from an aligner at 20 ms or finer (or the R2 winner's own CTC alignments), not T1's 40 ms frames.
 - Sets: tune and dev as before, plus a Maninka read-speech set once an N'Ko head can align it.
 Pass rule unchanged: AUC >= 0.65 at confidence 0.8 on tune and dev, shuffle within 0.03 of 0.5, contrast >= 60%.
+Aligner chosen 2026-10-23, before any E2b number: MMS_FA (torchaudio, wav2vec2, 20 ms frames, 27 romanized letters),
+the Latin reference mapped one letter to one label (ɛ→e, ɔ→o, ɲ→n, ŋ→n) so TBU character indices are unchanged.
+
+## E2t: E2b on the teacher's own marks (pre-registered 2026-10-23, before any number)
+
+The same question asked where the tone labels are a witness instead of a model: Baba's written marks on his slides
+(OCR conf >= 0.9) against his own voice saying those words (`tone/teacher/R1-TEACHER-ALIGN-REPORT.md`).
+- Tokens: slide-word hits of `tone/teacher/spot.py` (score >= the decoy threshold) whose Latin spelling has 5 or more
+  letters (about 95% precision by the decoy estimate), one per (lesson, word, start time).
+- Labels: the written word's tone tier (`tone/tone_tier.decompose`), no tagger. High = `߫` `߯` or unmarked, low = `߬`
+  `߰`. Rising, descending and elided TBUs get per-label means only. Words whose Latin TBUs do not match the segment
+  tier are skipped and counted.
+- Alignment: MMS_FA log-probs over the hit's span widened by 0.5 s each side; free-start, free-end CTC Viterbi of the
+  hit's Latin spelling (same letter mapping as E2b). TBU span: its syllable onset to the next syllable onset in the
+  word; the last TBU ends 80 ms after its last aligned frame; every span is capped at 0.5 s.
+- F0: Praat autocorrelation (10 ms, 60 to 450 Hz), semitones re the median voiced F0 of the hit's span widened by 3 s
+  each side, that context's linear trend removed, octave jumps (>12 st) cut; a TBU needs 2 voiced frames.
+- Metrics: as E2, with "utterance" = one hit: AUC high vs low, bootstrap 95% CI over lessons, within-hit label
+  shuffle, contrast accuracy over adjacent high/low TBU pairs inside a word.
+- Replication: lessons split in two halves by the parity of the first byte of sha256(lesson id).
+- **Pass**: AUC >= 0.65 in both halves, shuffle within 0.03 of 0.5, contrast accuracy >= 60% in both halves.
+- Known limits: about 1 hit in 20 is not the word; OCR marks agree with a second reader 91% of the time; Baba may say
+  a word in citation form or inside a phrase; MMS_FA was not trained on Manding.
+
+## E2t2: E2t with a cross-word null, on lessons not yet seen (pre-registered 2026-10-23, after E2t, before any E2t2 number)
+
+Why: in E2t an "utterance" is one word, so the within-hit shuffle keeps each word's mix of labels, and a word made of
+low syllables stays low as a whole. That control therefore carries word-level tone and cannot sit at 0.5 even when
+the marks are right. It is replaced, not loosened:
+- **Cross-word null**: each hit takes the label sequence of a random hit of a different written word with the same
+  number of TBUs (20 draws, seed 0); AUC and contrast accuracy recomputed. If the marks did not describe these words'
+  pitch, the true labels would do no better than another word's labels.
+- **Data**: only Baba lessons first downloaded on 2026-10-23 (lane `baba-raw-v2`), after OCR v2, slide times, T1
+  emissions and spot.py exactly as for the first 135. No number from these lessons exists at the time of writing.
+- Everything else as E2t (tokens, labels, aligner, spans, F0, two halves by sha256 parity).
+- **Pass**: in both halves, AUC >= 0.65, cross-word null AUC within 0.03 of 0.5, contrast accuracy >= 60%.
 
 ## E3: speech tone test set (built only if E2 passes and the OCR gate passes)
 
