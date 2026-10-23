@@ -210,6 +210,39 @@
    "producer_machine": "mac4",
    "source": "lexicon/registry.py chain, 4 versions (v1 nqowiki words, v2 nicolingua by file, v3 Baba OCR conf>=0.9 sha256 4617ed0ce0c7..., v4 coinages sha256 d302faa3e7a1...); verify ok. Contains nicolingua-derived counts and Ankataa-derived coinages: internal only.",
    "created_at": "2026-10-22T23:45:00Z"
+  },
+  {
+   "name": "baba-lesson-times-20261023",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-lesson-times-20261023/8cc476ec3d8f/times.tar",
+   "sha256": "8cc476ec3d8fec33dab640fa42f894663f2321dc3dc83d9c0370a56eddf39f4e",
+   "bytes": 1034240,
+   "producer_commit": "8c914e6",
+   "producer_machine": "mac4",
+   "source": "tone/ocr/lesson_frames.sh --times over all 134 lessons: frames-all/<id>/times.json (frame -> seconds, audio sha256 and duration); every re-made frame equal to the OCR'd PNG",
+   "created_at": "2026-10-23T03:40:00Z"
+  },
+  {
+   "name": "baba-t1-emissions-20261023",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-t1-emissions-20261023/d95c2486114e/emissions.tar",
+   "sha256": "d95c2486114eef7ae9c17ab6397993d0b682f47f36e18232a2e9959bfbb4ddc0",
+   "bytes": 1038858240,
+   "producer_commit": "8c914e6",
+   "producer_machine": "vast-3090",
+   "source": "tone/teacher/emit.py with T1 (nko-encoder-pilot run_T1/final.pt sha256 0a4c0a09...) over 134 Baba lessons (109 h): 40 ms CTC log-probs per lesson (npz), worker logs and id shards. Derived from Baba's audio; internal only",
+   "created_at": "2026-10-23T03:40:00Z"
+  },
+  {
+   "name": "baba-slide-spot-t1-20261023",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-slide-spot-t1-20261023/bbe65fc55011/spot.tar",
+   "sha256": "bbe65fc55011e923c690186b79321574ffcc702389f95e1863c74d164f763305",
+   "bytes": 152545280,
+   "producer_commit": "8c914e6",
+   "producer_machine": "vast-3090",
+   "source": "tone/teacher/spot.py: per-lesson slide-word and decoy search results + summary.json (threshold -0.269 at 2% decoys, 43,380 unique hits); see tone/teacher/R1-TEACHER-ALIGN-REPORT.md",
+   "created_at": "2026-10-23T03:40:00Z"
   }
  ]
 }

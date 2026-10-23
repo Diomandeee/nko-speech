@@ -84,5 +84,4 @@ has written. Chain: 4 versions, `verify` ok. Manifest `nko-lexicon-registry-v4-2
 ## Not done
 
 - A second reader over the full run (R1 used one on lesson 1 only). No working Gemini or OpenAI key.
-- The cross-lesson recurrence filter for teacher-only forms.
-- Slide-time alignment (PROGRAM.md line 1, next).
+- The recurrence filter and slide-time alignment are done since: `tone/teacher/R1-TEACHER-ALIGN-REPORT.md`.

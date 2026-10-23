@@ -19,3 +19,13 @@ Sources expected: Mac1 `~/Documents/Codex/2026-10-16/help-me-unstuck-my-terminal
 - `lexicon/registry.py`: the version chain follows the design of cc-inscription's `VersionedLexicon` (Comp-Core `core/semantic/cc-inscription/src/lexicon/`, genesis / evolve / verify_chain); reimplemented in Python, no code copied.
 - Coinage input (not in the repo): `neologism_candidates.json` <- mac5:/Volumes/HD2/nko-brain-scanner/nko-brain-scanner/pipeline/data/neologism_candidates.json sha256 34f080ef70383db5c4e44faa7baff4b62999c3f3f5f213adb12acbc7010bd83f (generator 1.0.0, 2026-04-15; its N'Ko has the e/o vowel swap, so `registry.py coin` re-derives N'Ko from `word_latin`)
 - Legacy archive (GCS, manifest `legacy-nko-brain-scanner-hd2-20261022`; the Mac5 N'Ko library is not archived yet, see docs/LINEAGE.md): the only full copy of nko-brain-scanner was Mac5 HD2; archived with `._*` and `.DS_Store` excluded. The Ankataa scrape inside has no license recorded: archive only, not redistributed.
+
+## Teacher alignment (2026-10-23)
+
+- Acoustic model: T1, our own w2v-BERT 2.0 Bambara Latin CTC fine-tune (base `facebook/w2v-bert-2.0`, MIT), trained
+  in `~/Developer/nko-encoder-pilot` (not in this repo) on afvoices, kunkado and jeli data; checkpoint
+  `run_T1/final.pt` sha256 0a4c0a09364472084867d2151f41575b8384c4aceeed77b6f3695b11f097bc95 (Mac4). Not yet in the
+  manifest.
+- Run on a rented Vast.ai RTX 3090 (instance 57298202, destroyed after the run). Inputs reached it by scp only; no
+  credentials were placed on the host.
+- Outputs: manifest `baba-lesson-times-20261023`, `baba-t1-emissions-20261023`, `baba-slide-spot-t1-20261023`.
