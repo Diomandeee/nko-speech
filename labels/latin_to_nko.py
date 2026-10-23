@@ -111,6 +111,32 @@ def canonical_nko(w):
     return unicodedata.normalize('NFC', ''.join(out))
 
 
+INV = {**{v: k for k, v in VOW.items()}, **{v: k for k, v in CON.items() if k not in ('q', 'g', 'z', 'v', 'x')},
+       'ߜ': 'gb', 'ߒ': 'n', 'ߣ': 'n', 'ߠ': 'n', 'ߚ': 'r'}
+INV_DOT = {'ߜ': 'g', 'ߖ': 'z', 'ߝ': 'v', 'ߞ': 'x', 'ߕ': 'c', 'ߛ': 's', 'ߘ': 'd', 'ߗ': 'c'}
+
+
+def nko_to_latin(w, limit=8):
+    """Attested (toned) N'Ko word -> the Latin Bambara spellings it can stand for, most likely first, for matching
+    against a Latin acoustic model (tone/teacher/spot.py). Inverse of word_to_nko up to its ambiguities: the length
+    mark is aa or aga (VgV), ߲ is n or nothing. Returns [] for a word with characters outside the mapping."""
+    parts, prev = [[]], ''
+    for x in canonical_nko(w):
+        if x == DOT and prev in INV_DOT: parts[-1] = [INV_DOT[prev]]
+        elif x in INV: parts.append([INV[x]])
+        elif x == NAS: parts.append(['n', ''])           # n, or assimilated (karan-mɔgɔ = karamɔgɔ)
+        elif x == LONG:
+            v = next((y for y in reversed(parts) if y and y[0] in VOW), None)
+            if not v: return []
+            parts.append([v[0], 'g' + v[0], ''])
+        else: return []
+        prev = x
+    out = ['']
+    for p in parts[1:]:
+        out = [o + q for o in out for q in p][:limit * 3]
+    return list(dict.fromkeys(out))[:limit]
+
+
 def cmd_validate(a):
     lex = json.load(open(a.lexicon, encoding='utf-8'))
     ok = tot = 0; bad = collections.Counter(); ex = []

@@ -29,9 +29,11 @@ foundation: toned N'Ko from a teacher, tied to the moment he speaks it.
 - Done (measured): OCR v1; frames for all lessons; OCR v2 (more fonts, geometric jitter; mark error on noisy
   koussedia 21.26% to 1.72%, lesson 1 lexicon hit 80.2% to 88.1%) read every frame; lines at conf >= 0.9 (93.3%
   lexicon hit) are teacher witnesses in the lexicon (line 4). `tone/ocr/R2-OCR-REPORT.md`.
-- Next: **slide-time alignment.** Each frame has a time in the lesson; the words on screen are what Baba is
-  discussing in that window. Pair each window's audio with its on-screen toned words. This is the raw material for
-  E3 (speech tone test set) and for a teacher-specific tone check that does not depend on read speech.
+- Done (measured, decoy-calibrated): **slide-time alignment.** Every frame has its time; T1 log-probs over all 109 h;
+  slide words searched in their slide's window against length-matched decoys. 14.7% of slide words are heard (decoys
+  2%): 43,380 unique hits, 18,329 of 5+ letters at about 95% precision. `tone/teacher/R1-TEACHER-ALIGN-REPORT.md`.
+- Next: E2b on the 5+ letter hits (20 ms aligner around each hit, pitch per syllable against Baba's marks); a
+  spoken-hits E3 candidate set from the 7+ letter hits (about 98% precision).
 - Cost: CPU on Mac4. Blocker: none.
 
 ### 2. Tone line — NIP-0012
@@ -57,7 +59,8 @@ foundation: toned N'Ko from a teacher, tied to the moment he speaks it.
 - v4: the 2026-04 neologism candidates, re-derived from Latin (the old N'Ko had the vowel swap), toned by the tagger:
   1,522 candidates, 362 rejected as existing words, 88 with an unattested root; 183 flagged tone neighbours.
   They stay candidates until used or checked.
-- Next: a cross-lesson recurrence filter for teacher-only forms (some are OCR artefacts).
+- Done: `registry.py teacher-new` (derived view) splits the 8,228 teacher-only forms into 1,480 supported (heard or in
+  3+ lessons), 1,446 artefacts, 5,302 single.
 - Next: `used` records (a coinage seen in a witness dated after it was coined). No path depends on a human check.
 
 ### 5. Representation line — NIP-0015

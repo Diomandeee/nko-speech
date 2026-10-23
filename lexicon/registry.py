@@ -15,6 +15,7 @@ read (path + sha256) and this file's own sha256, so `verify` can replay the chai
   python3 registry.py add-ocr   --reg <dir> --ocr lessons.jsonl --ckpt ocr.pt [--min-conf 0.9] --note ...
   python3 registry.py coin      --reg <dir> --candidates neologism_candidates.json --tagger tagger.pt --note ...
   python3 registry.py stats     --reg <dir> [--json out.json]
+  python3 registry.py teacher-new --reg <dir> [--spot spot_dir] [--min-lessons 3] [--out view.jsonl]   (derived view)
   python3 registry.py verify    --reg <dir>
 """
 import argparse, collections, datetime, hashlib, json, sys, unicodedata
@@ -189,6 +190,47 @@ def cmd_stats(a):
     if a.json: json.dump(out, open(a.json, 'w'), ensure_ascii=False, indent=1)
 
 
+def cmd_teacher_new(a):
+    """Derived view, nothing committed: the teacher's forms that no written witness has, each with its evidence.
+    lessons = how many lessons show it; spoken = times tone/teacher/spot.py heard Baba say it inside the window of a
+    slide that shows it (score at or above that run's decoy threshold). Flags mark likely OCR artefacts: punct (an N'Ko
+    punctuation or symbol sign inside the word) and double (the same letter twice in a row, which N'Ko spells with the
+    length mark instead). tier: artefact if flagged, supported if spoken or in >= --min-lessons lessons, else single."""
+    forms, segs = attested(a.reg)
+    written = {f for f, src in forms.items() if any(not s.startswith('baba-ocr:') for s in src)}
+    wsegs = {T.decompose(f)[0] for f in written}
+    spoken = collections.Counter()
+    if a.spot:
+        th = json.load(open(Path(a.spot) / 'summary.json'))['threshold']
+        for f in sorted(Path(a.spot).glob('*.jsonl')):
+            seen = set()
+            for l in open(f, encoding='utf-8'):
+                r = json.loads(l)
+                if r['kind'] != 'slide' or r['score'] < th: continue
+                w = T.written_norm(''.join(ch for ch in r['word'] if T.NKO(ch)))
+                if (w, r['start_s']) not in seen: seen.add((w, r['start_s'])); spoken[w] += 1
+    rows = []
+    for f, src in forms.items():
+        if f in written: continue
+        seg = T.decompose(f)[0]; base = [ch for ch in f if ch in T.TBU or ch in L.NKO_C]
+        flags = [n for n, hit in (('punct', any('\u07f6' <= ch <= '\u07fa' for ch in f)),
+                                  ('double', any(x == y for x, y in zip(base, base[1:])))) if hit]
+        nl = len(src); sp = spoken[f]
+        tier = 'artefact' if flags else 'supported' if sp or nl >= a.min_lessons else 'single'
+        rows.append({'form': f, 'seg': seg, 'count': sum(src.values()), 'lessons': nl, 'spoken': sp, 'flags': flags,
+                     'tone_variant_of_written': seg in wsegs, 'tier': tier})
+    rows.sort(key=lambda r: (-r['spoken'], -r['lessons'], -r['count']))
+    tiers = collections.Counter(r['tier'] for r in rows)
+    out = {'teacher_only_forms': len(rows), 'tiers': dict(tiers), 'min_lessons': a.min_lessons,
+           'supported_spoken': sum(r['tier'] == 'supported' and r['spoken'] > 0 for r in rows),
+           'supported_tone_variants': sum(r['tier'] == 'supported' and r['tone_variant_of_written'] for r in rows),
+           'spot': a.spot or None}
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    if a.out:
+        with open(a.out, 'w', encoding='utf-8') as fo:
+            for r in rows: fo.write(json.dumps(r, ensure_ascii=False) + '\n')
+
+
 def cmd_verify(a):
     """Replays the chain: file hashes, parent links, NFC, record rules. Exit 1 on the first broken link."""
     ch, prev, bad = chain(a.reg), None, []
@@ -235,9 +277,11 @@ if __name__ == '__main__':
     x.add_argument('--min-conf', type=float, default=0.9); x.add_argument('--source-prefix', default='baba-ocr')
     x = reg(s.add_parser('coin')); x.add_argument('--candidates', required=True); x.add_argument('--tagger', required=True)
     x = s.add_parser('stats'); x.add_argument('--reg', required=True); x.add_argument('--json')
+    x = s.add_parser('teacher-new'); x.add_argument('--reg', required=True); x.add_argument('--spot')
+    x.add_argument('--min-lessons', type=int, default=3); x.add_argument('--out')
     x = s.add_parser('verify'); x.add_argument('--reg', required=True)
     s.add_parser('selftest')
     a = p.parse_args()
     if a.cmd == 'selftest': selftest()
     else: {'add-words': cmd_add_words, 'add-lines': cmd_add_lines, 'add-ocr': cmd_add_ocr, 'coin': cmd_coin,
-           'stats': cmd_stats, 'verify': cmd_verify}[a.cmd](a)
+           'stats': cmd_stats, 'teacher-new': cmd_teacher_new, 'verify': cmd_verify}[a.cmd](a)
