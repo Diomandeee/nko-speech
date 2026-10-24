@@ -463,6 +463,72 @@
    "producer_machine": "mac4",
    "source": "Round 4 record: PREREG-r4.md (with both amendments), RESULTS-r4.md, eval JSON + hypotheses + dumped nko log-probs for round 4 and round 3 arm A on the r4 held-out set, lexicon rescoring results (rescore_lexicon.py), training logs incl. the two OOM attempts, code as run",
    "created_at": "2026-10-24T13:42:13Z"
+  },
+  {
+   "name": "baba-tone-r5-phrases-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-tone-r5-phrases-20261024/8b27d211901a/phrases_r5.tar",
+   "sha256": "8b27d211901ae5f6779ed5b4e1631d6323a75a52c94a78713130ef012b3d65f3",
+   "bytes": 495580672,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Round 5: whole slide lines Baba reads aloud. train-toned/line_spot.py over all 532 lessons (T1 emissions, decoy-calibrated, threshold -0.464, est. 4.9% false): per-lesson rows + summary; build_r5.py clips: 2,175 phrases (16 kHz flac, CTC span + 0.25 s), 2,032 train / 143 held out (18 lessons), 24,921 toned words, index.jsonl with forced-aligned vowel spans (round 3 A nko head). Derived from Baba's audio; internal only",
+   "created_at": "2026-10-24T16:32:57Z"
+  },
+  {
+   "name": "nko-tone-r5-D-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-r5-D-20261024/1251ace88af7/tone_r5_D_step4000.pt",
+   "sha256": "1251ace88af7bbaecc0263263eb213266a5d9d0d1edf4966e4579caf19bf1910",
+   "bytes": 1213932922,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "tone/teacher/train_tone.py arm D: round-3 recipe on r4 words + r5 phrases. Held-out marked-word tone acc: words 66.9% (round 3 A 68.9%, fails the no-regression rule), phrases 85.3% (round 3 A 68.2%). Internal only, not for release",
+   "created_at": "2026-10-24T16:44:00Z"
+  },
+  {
+   "name": "nko-tone-r5-E-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-r5-E-20261024/abd627216c1c/tone_r5_E_step4000.pt",
+   "sha256": "abd627216c1caac44bf372273765da7465a155091552518c55169fdedf7c5c07",
+   "bytes": 1219458874,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "tone/teacher/train_tone.py arm E: as D plus a BiGRU context layer over each unit's vowel sequence. Held-out marked-word tone acc: words 69.8% (round 3 A 68.9%), phrases 85.2% (68.2%; tagger 77.0%); phrase untoned CER 0.098 (0.194). Passes every PREREG-r5 rule. REFERENCE MODEL from 2026-10-24 (replaces nko-tone-r3-A-20261024). Internal only, not for release",
+   "created_at": "2026-10-24T16:55:06Z"
+  },
+  {
+   "name": "nko-tone-r5-eval-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-r5-eval-20261024/192c73edad7a/r5_eval_docs.tar",
+   "sha256": "192c73edad7a75c08bffe51589209d9eeabf2fd4ff509b26169653c25f3b89e6",
+   "bytes": 11036160,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Round 5 record: PREREG-r5.md, RESULTS-r5-step1.md, RESULTS-r5.md, eval JSON + per-item hypotheses + nko log-probs for arms D/E and round 3 A / round 4 re-scored on both held-out sets, training and alignment logs, run_r5.sh, train_tone.py as run",
+   "created_at": "2026-10-24T16:55:14Z"
+  },
+  {
+   "name": "nko-tone-next-phases-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-next-phases-20261024/6e5c4f6d6571/NEXT-PHASES.md",
+   "sha256": "6e5c4f6d657195c5e0b70dd7436833777250cd872d532e7309f5edc8ea7c47fc",
+   "bytes": 10245,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Handoff after rounds 1-5 (2026-10-24): proven claims with evidence, asset inventory (GCS names), code map, fixed rules, gotchas, and phases 6a (decoder), 6b (self-training), 6c (second voice, blocked: nicolingua is text), 7 (whole-lesson transcription) with pre-registration sketches and costs",
+   "created_at": "2026-10-24T18:20:13Z"
+  },
+  {
+   "name": "nko-tone-r6a-decoder-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-r6a-decoder-20261024/1e436b934cf8/r6a_eval_docs.tar",
+   "sha256": "1e436b934cf8a9be5446e946437cc98da3471c612cae7b88d2f067066fa835d3",
+   "bytes": 15978496,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Phase 6a record: PREREG-r6a.md, RESULTS-r6a.md (LM + classifier decoder: passes on isolated words, CER 0.340 -> 0.306; fails on sentences, 0.100 -> 0.114; greedy + classifier stays the reference decoder), dev grid, test/dev eval JSON + hypotheses, the letters-only order-6 N'Ko character LM (nicolingua + lexicon, 15 MB), build_lm.py, grid_lm.py, lm_beam.py, train_tone.py as run",
+   "created_at": "2026-10-24T18:56:25Z"
   }
  ]
 }
