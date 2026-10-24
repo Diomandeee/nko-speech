@@ -79,7 +79,8 @@ def join_unit(u, rng):
     f0s.append(np.full(len(parts[0]) // 160, np.nan, np.float32)); pos = len(parts[0])
     for j, (r, w) in enumerate(zip(u, ws)):
         off = pos / SR
-        for v, c in zip(r['vowels'], r['cls']): vows.append((off + v['start'], off + v['end'], c))
+        for v, c in zip(r['vowels'], r['cls']):
+            if c >= 0 and v['start'] is not None: vows.append((off + v['start'], off + v['end'], c))
         parts.append(w); tr = r['f0'][:len(w) // 160]; f0s.append(np.pad(tr, (0, max(0, len(w) // 160 - len(tr))), constant_values=np.nan)); pos += len(w)
         g = sil(rng.uniform(0.15, 0.5) if j < len(ws) - 1 else rng.uniform(0, 0.4)); parts.append(g); f0s.append(np.full(len(g) // 160, np.nan, np.float32)); pos += len(g)
     return np.concatenate(parts), ' '.join(r['nko'] for r in u), ' '.join(r['latin'] for r in u), vows, np.concatenate(f0s)
@@ -137,9 +138,9 @@ def cmd_train(a):
     frozen = a.arm == 'C'
     if frozen:
         for p in model['base'].parameters(): p.requires_grad = False
-    else: model['base'].enc.gradient_checkpointing_enable()
+    elif a.grad_ckpt: model['base'].enc.gradient_checkpointing_enable()
     teach = load_r3(a.data, 'train'); anc = Anchor(a.anchor); arows = [r for r in anc.rows if r['split'] == 'train']
-    cnt = np.bincount([c for r in teach for c in r['cls']], minlength=NCLS).astype(np.float64)
+    cnt = np.bincount([c for r in teach for c in r['cls'] if c >= 0], minlength=NCLS).astype(np.float64)
     cw = (cnt.sum() / np.maximum(cnt, 1)) ** 0.5; cw = torch.tensor(cw / cw.mean(), dtype=torch.float32, device=dev)
     groups = [{'params': model['tone'].parameters(), 'lr': a.lr * 10}] + ([] if frozen else [{'params': model['base'].parameters(), 'lr': a.lr}])
     opt = torch.optim.AdamW(groups, weight_decay=0.01); sch = get_cosine_schedule_with_warmup(opt, a.warmup, a.steps)
@@ -256,7 +257,7 @@ def tone_score(items):
         for rs, rc, hs, hc, _ in its:
             pairs, _, _ = align_units(rs, hs); ri, hi = tbu_index(rs), tbu_index(hs)
             for i, j in pairs:
-                if i in ri and j in hi: conf[rc[ri[i]], hc[hi[j]]] += 1
+                if i in ri and j in hi and rc[ri[i]] >= 0 and 0 <= hc[hi[j]] < NCLS: conf[rc[ri[i]], hc[hi[j]]] += 1
         n = conf.sum(); tp = np.diag(conf); prec = tp / np.maximum(conf.sum(0), 1); rec = tp / np.maximum(conf.sum(1), 1)
         f1 = 2 * prec * rec / np.maximum(prec + rec, 1e-9); present = conf.sum(1) > 0
         return {'aligned_vowels': int(n), 'acc': float(tp.sum() / max(n, 1)), 'macro_f1': float(f1[present].mean()) if present.any() else 0.0,
@@ -306,17 +307,18 @@ def cmd_eval(a):
         try: return T.compose(seg, [mark_for(c, l) for c, l in zip(cls, longs)])
         except Exception: return seg
 
-    sys_items = {'classifier': [], 'ctc_marks': [], 'tagger': [], 'oracle_spans': []}; cont = {'classifier': [], 'ctc_marks': []}; hyps = []
+    sys_items = {'classifier': [], 'ctc_marks': [], 'tagger': [], 'oracle_spans': []}; cont = {'classifier': [], 'ctc_marks': []}; hyps = []; dump = {}
     for r in held:
         o, lg = run(r['w'].astype(np.float32) / 32767); Tn = o.shape[1]
         path = greedy_path(lg['nko'], vocab['nko']); word, seg, spans = hyp_spans(path, Tn)
+        if a.dump_logits: dump[r['id']] = lg['nko'].log_softmax(-1).cpu().numpy().astype(np.float16)
         ctc_cls = [CLS_OF.get(l, 0) for l in T.decompose(word)[1]]; ref_cls = r['cls']
         sys_items['ctc_marks'].append((r['seg'], ref_cls, seg, ctc_cls, r['marked'])); sys_items['tagger'].append((r['seg'], ref_cls, seg, tagger_cls(seg), r['marked']))
         cont['ctc_marks'].append((r['nko'], word, r['marked'])); rec = {'id': r['id'], 'ref': r['nko'], 'marked': r['marked'], 'ctc': word}
         if has_tone:
             cls = classify(o, spans, r['f0']); sys_items['classifier'].append((r['seg'], ref_cls, seg, cls, r['marked']))
             comp = compose(seg, cls); cont['classifier'].append((r['nko'], comp, r['marked'])); rec['classifier'] = comp
-            ospans = [(int(v['start'] / FRAME), max(int(v['start'] / FRAME) + 1, int(np.ceil(v['end'] / FRAME)))) for v in r['vowels']]
+            ospans = [((int(v['start'] / FRAME), max(int(v['start'] / FRAME) + 1, int(np.ceil(v['end'] / FRAME)))) if v['start'] is not None else None) for v in r['vowels']]
             sys_items['oracle_spans'].append((r['seg'], ref_cls, r['seg'], classify(o, ospans, r['f0']), r['marked']))
         hyps.append(rec)
     res = {'ckpt': a.ckpt, 'arm': ck.get('arm'), 'step': ck.get('step'), 'heldout_hits': len(held), 'heldout_lessons': len({r['lesson'] for r in held}),
@@ -326,6 +328,7 @@ def cmd_eval(a):
         h = norm(greedy(run(anc.wav(r))[1]['latin'], vocab['latin'])); te += edit(r['latin'], h); tl += len(r['latin'])
     res['afvoices_test_latin_cer'] = te / max(1, tl)
     json.dump(res, open(a.out, 'w'), indent=1, ensure_ascii=False)
+    if a.dump_logits: np.savez_compressed(a.dump_logits, vocab=np.array(vocab['nko'], dtype=object), **dump)
     with open(a.out.replace('.json', '_hyps.jsonl'), 'w', encoding='utf-8') as f:
         for h in hyps: f.write(json.dumps(h, ensure_ascii=False) + '\n')
     print('EVAL', json.dumps({k: {g: round(v[g]['acc'], 3) for g in ('all', 'marked')} for k, v in res['tone'].items()}), 'latinCER', round(res['afvoices_test_latin_cer'], 4), flush=True)
@@ -336,5 +339,7 @@ if __name__ == '__main__':
     x = s.add_parser('train'); x.add_argument('--init'); x.add_argument('--data'); x.add_argument('--anchor'); x.add_argument('--arm', choices='ABC')
     x.add_argument('--out'); x.add_argument('--steps', type=int, default=4000); x.add_argument('--lr', type=float, default=2e-5); x.add_argument('--warmup', type=int, default=200)
     x.add_argument('--batch-seconds', type=float, default=100); x.add_argument('--save-every', type=int, default=1000); x.add_argument('--workers', type=int, default=24)
+    x.add_argument('--grad-ckpt', type=int, default=1)
     x = s.add_parser('eval'); x.add_argument('--ckpt'); x.add_argument('--data'); x.add_argument('--anchor'); x.add_argument('--tagger'); x.add_argument('--out')
+    x.add_argument('--dump-logits', default='')
     a = p.parse_args(); {'train': cmd_train, 'eval': cmd_eval}[a.cmd](a)

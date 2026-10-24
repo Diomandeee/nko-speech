@@ -49,6 +49,27 @@ Reading: the round-2 encoder's features plus pitch already carry some tone (+1.9
 touching the encoder), but letting the encoder learn (arm B) adds another +4.8 points and doubles high-tone recall.
 Letters are round 2's (untoned CER 0.352), as expected for a frozen model.
 
+## Arm A: as B without the pitch input (11:36Z)
+
+| Arm | Marked acc | Marked macro-F1 | All acc | Recall high / low / none / elided | Untoned CER | Latin CER |
+|---|---|---|---|---|---|---|
+| A (no F0) | **68.3%** | **0.673** | **74.2%** | 0.36 / 0.62 / 0.84 / 0.89 | **0.315** | 0.1362 |
+| B (F0 features) | 67.5% | 0.666 | 73.0% | 0.37 / 0.61 / 0.82 / 0.90 | 0.319 | 0.1357 |
+| C (frozen, F0) | 62.7% | 0.584 | 69.4% | 0.22 / 0.65 / 0.74 / 0.87 | 0.350 | 0.1338 |
+| Tagger (on A's letters) | 64.0% | | 70.2% | | | |
+| CTC marks (A's own) | 62.8% | | 73.6% | | | |
+
+A and B are the same within noise (PREREG: differences under ~2 points are not meaningful with one seed). So the
+6 hand-made F0 numbers add nothing: the encoder gets the pitch from the spectrogram once the loss asks for a
+decision per vowel. What mattered was (1) the per-vowel head with class weights and (2) the tight aligned spans.
+Arm A passes every pre-registered condition as well (tone claim 68.3 > 64.0 and > 62.8; letters 0.315 vs round 2's
+0.350; Latin +0.002).
+
+## Conclusion
+Round 3 changes the verdict from round 2: a per-vowel classifier on top of the round-2 encoder hears Baba's tone,
+beating the spelling-only tagger by about 4 points on marked words and the CTC marks by about 6, while the letters
+improve. The pitch input is unnecessary. Recommended checkpoint: arm A (simpler, no F0 at test time).
+
 ## Notes
 - The oracle (reference letters + aligner spans) scores lower than the model's own spans. The classifier was
   trained on aligner spans inside joined, augmented units, yet at test time it fits its own CTC spans better. The

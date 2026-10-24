@@ -14,3 +14,18 @@
   Replaced it with Mac4's baba/audio-v2 copy (sha256 equal to the emissions') before E2t2's audio pass reached that
   lesson (0 rows for it at swap time). Truncated copy kept as audio_truncated_-H-B3Gdr8tw.mka.bak. Its 7 round-2
   clips (empty headers) were re-cut. Round-2 training relaunched 06:44Z.
+- 09:10Z destroyed the H100 (57463070) from Mac4's own Vast key (~/.vast_api_key, strip whitespace) because Mac1 was
+  offline; Mac1's external-action-guard still reads "active" (handoff wants "enforce") and its active-tasks.md entry is
+  not updated. Both wait for Mac1.
+- 09:45Z round 3: PREREG-r3.md first; data from the E2t/E2t2 aligned vowels (build_r3.py on Mac4, 10 min); rented one
+  H100 SXM (57497575, Montana, $2.14/h, 384 cores) for staging and the smoke test with $4.54 of credit. The afvoices
+  anchor had lived only on the destroyed boxes and was rebuilt from the pinned HF revision (same 18,006 rows).
+- 10:05-11:37Z arms B, C, A ran one after another on that box (38 / 4 / 39 min). The auto-rent watcher for boxes 2
+  and 3 was cancelled at 10:56Z: one box covered all arms. Deposit ($10) landed about 11:15Z.
+- 11:39Z box 57497575 destroyed after both checkpoints verified on Mac4 by sha256. Credit $10.12. No instances left.
+- 12:07Z round 4 (PREREG-r4.md): rented H100 NVL 57510899 (Seoul, $2.33/h; the Montana offer was not listed with
+  inet_up >= 200). First launch failed because one rsync call carried two destinations and run_r4.sh never landed
+  (12:25Z, fixed). Then two OOMs without gradient checkpointing (300 s batches at step 1; 100 s at step ~60, peak
+  79 GB on a 93 GB card): the faster recipe was withdrawn in PREREG before any number. Final run 12:38-13:19Z on
+  round 3's recipe, then evals of round 4 and round 3 A on the r4 held-out set with nko log-probs dumped.
+- 13:25Z round 4 = no change (68.3 vs 68.9 marked). Lexicon rescoring ran on Mac4 CPU (rescore_lexicon.py).
