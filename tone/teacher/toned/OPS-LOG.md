@@ -29,3 +29,22 @@
   79 GB on a 93 GB card): the faster recipe was withdrawn in PREREG before any number. Final run 12:38-13:19Z on
   round 3's recipe, then evals of round 4 and round 3 A on the r4 held-out set with nko log-probs dumped.
 - 13:25Z round 4 = no change (68.3 vs 68.9 marked). Lexicon rescoring ran on Mac4 CPU (rescore_lexicon.py).
+- 13:28Z box 57510899 destroyed after the round-4 checkpoint verified on Mac4 (sha256 9272809a...). No instances
+  left, credit $6.95. Round 4 cost about $3.10 of box time including the two OOM attempts and the failed launch.
+- 14:45Z round 5 step 1: line_spot.py over all 532 lessons on Mac4 (emissions for the first 134 and slide times
+  fetched from GCS; 398-lesson emissions from up-v2/emissions.tar). GO at threshold -0.464: 2,173 lines, 2.86 h,
+  4.9% est. false (RESULTS-r5-step1.md). Phrase clips built on Mac4 (build_r5.py, 2,175 clips, 3.16 h with pad).
+- 15:00Z step 2 pre-registered in PREREG-r5.md; train_tone.py extended (phrases as units, per-word spans, nasal mark
+  kept inside its vowel span, forced alignment for phrase vowels, arm E BiGRU context layer, per-set eval). Box 1
+  (H100 NVL, Seoul) runs arm D; box 2 (rented 15:03Z) gets the data box-to-box and runs arm E in parallel.
+- 15:03-15:38Z box 2 (Montana H100, 57528432) needed three setup attempts: its host key changed right after first
+  contact (first run did nothing), then a zsh word-splitting bug in my ssh wrapper; the third run checked each step.
+- 16:20Z arm D done on box 1 (57510899), 16:26Z arm E done on box 2. Box 1 destroyed 16:26Z after D's checkpoint
+  verified on Mac4 (1251ace8...). RESULTS-r5.md: E passes every pre-registered rule and becomes the reference model.
+- 18:15-18:55Z phase 6a on an RTX 4090 (27.130.28.200; its direct SSH port died minutes after rental, Vast's proxy
+  ssh7.vast.ai:27284 worked; all staging redone through it). Dev grid on Mac4 CPU from E's dumped log-probs. Test:
+  LM helps isolated words (-3.4 CER pts), hurts sentences (+1.4); claim fails as pre-registered. Box destroyed 18:57Z.
+- 19:10Z phase 6b (PREREG-r6b.md) started: a quarter of the non-held-out lessons (123, 84.9 h, 3.95 GB) chosen by
+  sha256 byte 2 % 4 == 0; audio uploaded from Mac4 to an H100 via Vast's SSH proxy at the cap (~70 min of uploads
+  including both checkpoints and the r4/phrase sets). Decoder: selftrain_decode.py (20 s windows, pause splits, lexicon /
+  pitch / confidence filters). Then arms F (pseudo-phrases) and G (shuffled-mark control), evals of F, G, E.
