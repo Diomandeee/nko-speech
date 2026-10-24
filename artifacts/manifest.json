@@ -243,6 +243,138 @@
    "producer_machine": "vast-3090",
    "source": "tone/teacher/spot.py: per-lesson slide-word and decoy search results + summary.json (threshold -0.269 at 2% decoys, 43,380 unique hits); see tone/teacher/R1-TEACHER-ALIGN-REPORT.md",
    "created_at": "2026-10-23T03:40:00Z"
+  },
+  {
+   "name": "baba-v2-e2t2-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/baba-v2-e2t2-20261024/87723a40f537/e2t2.tar",
+   "sha256": "87723a40f537f8a131420c3b0095839a8e0f749bdf86236a8595d0df61743d91",
+   "bytes": 14520320,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-3090",
+   "source": "E2t2 (tone/EVAL.md, pre-registered 2026-10-23): pitch_evidence.py teacher over lane baba-raw-v2 (398 lessons, 198 with hits) -> teacher_tbus.jsonl + teacher_e2t.json (PASS: AUC 0.665/0.663, cross-word null 0.506/0.504, contrast 67.7%/64.8%), plus pipeline.log",
+   "created_at": "2026-10-24T08:15:44Z"
+  },
+  {
+   "name": "baba-v2-slide-spot-t1-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-v2-slide-spot-t1-20261024/8a80bf92b65a/spot.tar",
+   "sha256": "8a80bf92b65a0deec30dcc96b1ed79e3f7446df960cc5c2f178a2642a86ecb6b",
+   "bytes": 187996160,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-3090",
+   "source": "tone/teacher/spot.py over the 398 baba-raw-v2 lessons: per-lesson slide-word and decoy hits + summary.json (threshold -0.3545 at 2% decoys, 50,541 unique hits)",
+   "created_at": "2026-10-24T08:17:30Z"
+  },
+  {
+   "name": "baba-v2-lesson-ocr-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-v2-lesson-ocr-20261024/8eacc50b12fc/lessons_ocr_v2_new.jsonl",
+   "sha256": "8eacc50b12fcea1b3f8ae3b6f3b306223adc83fe369da504d28a9ed5ecc8ff30",
+   "bytes": 127870250,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-3090+vast-h100",
+   "source": "tone/ocr/ocr.py frames, ocr_v2.pt (sha256 7682a0e2...), written_lexicon.txt, --region auto: 668,233 text-line rows over the baba-raw-v2 frames (59,757 slide frames + 10 re-sent lessons + earlier rows); 30,925 frames read on the H100 with identical code/model",
+   "created_at": "2026-10-24T08:18:41Z"
+  },
+  {
+   "name": "baba-v2-t1-emissions-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-v2-t1-emissions-20261024/5f310c88fccd/emissions.tar",
+   "sha256": "5f310c88fccd47e89e78c3d73ece95e1a0c114a75f064a7b69c48a7cbdff0585",
+   "bytes": 2120478720,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-3090",
+   "source": "tone/teacher/emit.py with T1 (run_T1/final.pt sha256 0a4c0a09...) over the 398 baba-raw-v2 lessons: 40 ms CTC log-probs per lesson (npz, with audio sha256), id list and worker logs. Derived from Baba's audio; internal only",
+   "created_at": "2026-10-24T08:37:55Z"
+  },
+  {
+   "name": "baba-toned-clips-r1-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-toned-clips-r1-20261024/32646159ae1e/clips_r1.tar",
+   "sha256": "32646159ae1eac6eba7d8c34f47530aa08ccc2982f19fcc14b8fc5f051e1680e",
+   "bytes": 643878400,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "train-toned/build_set.py over the first-134-lesson spot hits: 15,740 clips (16 kHz flac, 0.25 s pad; 14,826 train / 914 held out by sha256(lesson)[0] % 10 == 0) + index.jsonl, and the 914 held-out hits re-cut at 0.05 s (r1tight). Derived from Baba's audio; internal only",
+   "created_at": "2026-10-24T08:43:46Z"
+  },
+  {
+   "name": "baba-toned-clips-r2-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-toned-clips-r2-20261024/d007168c334a/clips_r2.tar",
+   "sha256": "d007168c334abcd48f89cba18b551224ba12ff8968c6a1867de60621020e5263",
+   "bytes": 717649920,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-3090",
+   "source": "train-toned/build_set.py over the baba-raw-v2 spot hits (threshold -0.3545): 18,389 clips from 198 lessons (16,862 train / 1,527 held out, 19 lessons), 16 kHz flac 0.25 s pad + index.jsonl, and the held-out hits re-cut at 0.05 s (r2tight). 7 clips of -H-B3Gdr8tw re-cut from the full audio (see OPS-LOG). Derived from Baba's audio; internal only",
+   "created_at": "2026-10-24T08:50:25Z"
+  },
+  {
+   "name": "nko-toned-r1-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-toned-r1-20261024/4b724d214e7a/toned_r1_step6000.pt",
+   "sha256": "4b724d214e7aa19f500724c04da94d6757cb9a93e58d5e53f972a02759764445",
+   "bytes": 1211819258,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "tone/teacher/train_toned.py train: T1 init + new toned `nko` CTC head (38 symbols) + `latin`, round-1 teacher clips (14,826) + 10.8 h afvoices anchor, 6000 steps, bf16 state dict. Held-out: letters found 68% (B1 35%), marked-word marks 35% (tagger 44%); see train-toned/RESULTS-r1.md. Internal only, not for release",
+   "created_at": "2026-10-24T09:01:27Z"
+  },
+  {
+   "name": "nko-toned-r2-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-toned-r2-20261024/0fe67da13e70/toned_r2_step6000.pt",
+   "sha256": "0fe67da13e70a23be889829e8eabebcc25c25c90714651f886a9a874d6084075",
+   "bytes": 1211819258,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "tone/teacher/train_toned.py train: as r1 with round-1 + round-2 teacher clips (31,688), 6000 steps. Held-out (2,441): letters found 65% (B1 35%), toned CER 0.43 tight (B1 0.63); marked-word marks 24% vs tagger 43% (tone claim fails); see train-toned/RESULTS-r2.md. Internal only, not for release",
+   "created_at": "2026-10-24T09:12:28Z"
+  },
+  {
+   "name": "nko-latin-control-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-latin-control-20261024/dd89ea0e5dc5/latin_ctl_step6000.pt",
+   "sha256": "dd89ea0e5dc50cbcdf79901a5cf910a68fa7fe285bea7f4d5c1e812b43278bc3",
+   "bytes": 1211738746,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "tone/teacher/train_toned.py train --heads latin: round 2's recipe (T1 init, r1+r2 teacher clips' Latin spellings, 10.8 h afvoices anchor, same batches/seed/6000 steps) without the nko head. Latin: afvoices test CER 12.82, Kunkado dev CER 18.77 / WER 39.69 (round 2: 13.38 / 18.70 / 40.11). Internal only",
+   "created_at": "2026-10-24T09:23:49Z"
+  },
+  {
+   "name": "nko-latin-control-eval-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-latin-control-eval-20261024/5eda54317264/latin_eval.tar",
+   "sha256": "5eda543172649dc8be174d945189a42ac74fa9a9ba85ab2384a465dd6b883efd",
+   "bytes": 430080,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "Latin scoring of T1 / toned r1 / toned r2 / Latin-only control: afvoices human-corrected test (1000 clips) + Kunkado test dev set (600 clips, nko-encoder-pilot lm/dev_refs.jsonl ids), MALIBA-AI bambara-asr-benchmark prediction CSVs (not scored: references not public), logs. See train-toned/RESULTS-latin-control.md",
+   "created_at": "2026-10-24T09:23:50Z"
+  },
+  {
+   "name": "nko-toned-eval-h100-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-toned-eval-h100-20261024/c2fd9a11487c/eval_h100.tar",
+   "sha256": "c2fd9a11487c423c432f4c2e7ce378c9299f6ad17cebd492acd907650541ae83",
+   "bytes": 3778560,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "Held-out evals for toned r1 and r2 (standard 0.25 s and tight 0.05 s cuts, r1/r2/r1+r2 sets), T1 baselines B0/B1 (latin_to_nko, tagger.pt), secondary letters-found / marks-given-found checks, per-hit hypotheses, training logs",
+   "created_at": "2026-10-24T09:23:53Z"
+  },
+  {
+   "name": "nko-toned-run-docs-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-toned-run-docs-20261024/364814605d98/toned-run-docs-20261024.tar",
+   "sha256": "364814605d98c3587c74345f5518e3e268c9af189314e7f1c2f77eb8d9798086",
+   "bytes": 30312448,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Toned-recognizer + E2t2 run record: PREREG.md (with round-2 amendment), RESULTS-r1/r2/latin-control, OPS-LOG, E2T2-VERDICT, train brief + handoff, train_toned.py and build_set.py as run (uncommitted on base 159df68), afvoices label subset, upload scripts",
+   "created_at": "2026-10-24T09:24:12Z"
   }
  ]
 }
