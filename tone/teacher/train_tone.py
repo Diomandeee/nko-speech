@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Round 3 (train-toned/PREREG-r3.md): tone as a per-vowel decision. On top of the round-2 model (w2v-BERT encoder +
-`latin` and toned `nko` CTC heads) a classifier reads each vowel's span (encoder frames pooled mean + max, plus 6 F0
-numbers) and predicts none / high / low / elided with a class-weighted loss. Spans come from the E2t/E2t2 forced
-alignment at train time (build_r3.py) and from the model's own greedy `nko` path at test time.
+"""Rounds 3-5 (train-toned/PREREG-r3.md, PREREG-r4.md, PREREG-r5.md): tone as a per-vowel decision. On top of the
+round-2 model (w2v-BERT encoder + `latin` and toned `nko` CTC heads) a classifier reads each vowel's span (encoder
+frames pooled mean + max, plus 6 F0 numbers for arms B/C) and predicts none / high / low / elided with a class-weighted
+loss. Spans come from the E2t/E2t2 forced alignment at train time (build_r3/r4.py), from a CTC forced alignment of
+the round-3 model for phrases (align-phrases), and from the model's own greedy `nko` path at test time.
+Arm E adds a bidirectional GRU over the vowel sequence of each unit before the head (tone context).
 
-  train --init r2.pt --data r3 --anchor anchor --arm A|B|C --out run_A [--steps 4000]
-  eval  --ckpt run_A/step_4000.pt --data r3 --anchor anchor --tagger tagger.pt --out eval_A.json [--no-tone]
+  train         --init r2.pt --data r4,phrases --anchor anchor --arm A|B|C|D|E --out run_E [--steps 4000]
+  eval          --ckpt run_E/step_4000.pt --data r4,phrases --anchor anchor --tagger tagger.pt --out eval_E.json
+  align-phrases --ckpt tone_r3_A.pt --data phrases      (fills vowel spans in phrases/index.jsonl; backup kept)
 """
-import argparse, json, os, random, sys, time
+import argparse, json, os, random, shutil, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +21,8 @@ from train_toned import SR, Anchor, build, edit, greedy, norm, score, to16k
 NCLS = 4; NAMES = ['none', 'high', 'low', 'elided']; NF0 = 6
 FRAME = 0.04  # encoder output frame (adapter stride 2 over 20 ms input frames)
 CLS_OF = {'': 0, '߫': 1, '߯': 1, '߮': 1, '߬': 2, '߰': 2, '-': 3}
+MARKS = set('߫߬߭߮߯߰߱߳')
+F0_ARMS = ('B', 'C'); CTX_ARMS = ('E',)
 
 
 def mark_for(cls, long_):
@@ -26,13 +31,20 @@ def mark_for(cls, long_):
 
 # ---------------------------------------------------------------- data
 def load_r3(data, split):
+    """data: one dir or a comma list. Rows of the split with int16 audio and an F0 track (NaN track when absent).
+    Training rows without vowel spans (unaligned phrases) are kept: they train the letter heads only."""
     import soundfile as sf
     rows = []
-    for l in open(f'{data}/index.jsonl', encoding='utf-8'):
-        r = json.loads(l)
-        if (split == 'train') != (not r['heldout']): continue
-        w, sr = sf.read(f'{data}/clips/{r["id"]}.flac', dtype='float32', always_2d=False)
-        r['w'] = (np.clip(to16k(w, sr), -1, 1) * 32767).astype(np.int16); r['f0'] = np.load(f'{data}/f0/{r["id"]}.npy'); rows.append(r)
+    for d in data.split(','):
+        for l in open(f'{d}/index.jsonl', encoding='utf-8'):
+            r = json.loads(l)
+            if (split == 'train') != (not r['heldout']): continue
+            w, sr = sf.read(f'{d}/clips/{r["id"]}.flac', dtype='float32', always_2d=False)
+            r['w'] = (np.clip(to16k(w, sr), -1, 1) * 32767).astype(np.int16)
+            fp = f'{d}/f0/{r["id"]}.npy'
+            r['f0'] = np.load(fp) if os.path.exists(fp) else np.full(len(r['w']) // 160 + 1, np.nan, np.float32)
+            if r.get('vowels') is None: r['vowels'] = [{'start': None, 'end': None, 'tbu': None, 'f0_mean': None} for _ in r['cls']]
+            rows.append(r)
     return rows
 
 
@@ -57,9 +69,11 @@ def augment(w, rng):
 
 
 def units_of(rows, rng, max_sec=8.0):
-    by = {}
-    for r in rows: by.setdefault(r['lesson'], []).append(r)
-    out = []
+    """Word clips: 3-8 time-ordered clips of one lesson joined with pauses. A phrase (round p5) is its own unit."""
+    by = {}; out = []
+    for r in rows:
+        if r.get('round') in ('p5', 'p6'): out.append([r])
+        else: by.setdefault(r['lesson'], []).append(r)
     for rs in by.values():
         rs = sorted(rs, key=lambda r: r['lesson_s']); i = 0
         while i < len(rs):
@@ -90,7 +104,7 @@ _W = None
 
 
 def make_batch(spec):
-    """Worker: planned batch -> features, mask, items [(nko, latin)], vowels [(item, f0frame, f1frame, cls, f0feats)]."""
+    """Worker: planned batch -> features, mask, items [(nko, latin)], vowels [(item, f0frame, f1frame, cls, f0feats)] in time order per item."""
     from transformers import SeamlessM4TFeatureExtractor
     global _FE
     if '_FE' not in globals(): _FE = SeamlessM4TFeatureExtractor.from_pretrained('facebook/w2v-bert-2.0')
@@ -108,9 +122,19 @@ def make_batch(spec):
 
 
 # ---------------------------------------------------------------- model
-def tone_head(h):
+CTX_H = 256
+
+
+def tone_modules(h, arm):
+    """{'tone': head} plus {'ctx': BiGRU over the unit's vowel sequence} for arm E."""
     import torch.nn as nn
-    return nn.Sequential(nn.Linear(2 * h + NF0, 512), nn.GELU(), nn.Dropout(0.1), nn.Linear(512, NCLS))
+    mods = {}
+    if arm in CTX_ARMS:
+        mods['ctx'] = nn.GRU(2 * h + NF0, CTX_H, batch_first=True, bidirectional=True)
+        mods['tone'] = nn.Sequential(nn.Linear(2 * CTX_H, 512), nn.GELU(), nn.Dropout(0.1), nn.Linear(512, NCLS))
+    else:
+        mods['tone'] = nn.Sequential(nn.Linear(2 * h + NF0, 512), nn.GELU(), nn.Dropout(0.1), nn.Linear(512, NCLS))
+    return mods
 
 
 def pool(o, vows, dev):
@@ -123,10 +147,40 @@ def pool(o, vows, dev):
     return torch.stack(feats)
 
 
+def tone_logits(model, o, vows, dev):
+    """Pooled vowel vectors -> class logits (N, NCLS); with a context layer the vowels of each item form one sequence."""
+    import torch
+    from torch.nn.utils.rnn import pad_sequence
+    x = pool(o, vows, dev)
+    if 'ctx' not in model: return model['tone'](x)
+    groups, order = {}, []
+    for n, v in enumerate(vows): groups.setdefault(v[0], []).append(n)
+    from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
+    seqs = [torch.stack([x[n] for n in idx]) for idx in groups.values()]; lens = [len(s) for s in seqs]
+    packed = pack_padded_sequence(pad_sequence(seqs, batch_first=True), torch.tensor(lens), batch_first=True, enforce_sorted=False)
+    out, _ = pad_packed_sequence(model['ctx'](packed)[0], batch_first=True)  # padding never enters the backward pass
+    flat = torch.cat([out[i, :l] for i, l in enumerate(lens)]); back = [n for idx in groups.values() for n in idx]
+    y = torch.empty_like(flat); y[torch.tensor(back, device=flat.device)] = flat
+    return model['tone'](y)
+
+
 def load_r2(path):
     import torch
     ck = torch.load(path, map_location='cpu', weights_only=False)
     base = build(ck['vocab'], ck['heads']); base.load_state_dict({k: v.float() for k, v in ck['state'].items()}); return base, ck
+
+
+def load_tone_model(path):
+    """A round-3+ checkpoint (or a plain round-2 one) -> ModuleDict on CPU, its ckpt dict, has_tone."""
+    import torch, torch.nn as nn
+    ck = torch.load(path, map_location='cpu', weights_only=False); vocab, heads = ck['vocab'], ck['heads']
+    base = build(vocab, heads); has_tone = any(k.startswith('tone.') for k in ck['state'])
+    if has_tone:
+        model = nn.ModuleDict({'base': base, **tone_modules(base.enc.config.output_hidden_size, ck.get('arm', 'A'))})
+        model.load_state_dict({k: v.float() for k, v in ck['state'].items()})
+    else:
+        base.load_state_dict({k: v.float() for k, v in ck['state'].items()}); model = nn.ModuleDict({'base': base})
+    return model, ck, has_tone
 
 
 def cmd_train(a):
@@ -134,29 +188,35 @@ def cmd_train(a):
     from transformers import get_cosine_schedule_with_warmup
     torch.manual_seed(0); random.seed(0); np.random.seed(0); dev = 'cuda'; os.makedirs(a.out, exist_ok=True)
     base, ck = load_r2(a.init); vocab, heads = ck['vocab'], ck['heads']; cid = {k: {c: i + 1 for i, c in enumerate(vocab[k])} for k in heads}
-    model = nn.ModuleDict({'base': base, 'tone': tone_head(base.enc.config.output_hidden_size)}).to(dev)
+    model = nn.ModuleDict({'base': base, **tone_modules(base.enc.config.output_hidden_size, a.arm)}).to(dev)
     frozen = a.arm == 'C'
     if frozen:
         for p in model['base'].parameters(): p.requires_grad = False
     elif a.grad_ckpt: model['base'].enc.gradient_checkpointing_enable()
     teach = load_r3(a.data, 'train'); anc = Anchor(a.anchor); arows = [r for r in anc.rows if r['split'] == 'train']
-    cnt = np.bincount([c for r in teach for c in r['cls'] if c >= 0], minlength=NCLS).astype(np.float64)
+    cnt = np.bincount([c for r in teach for c, v in zip(r['cls'], r['vowels']) if c >= 0 and v['start'] is not None], minlength=NCLS).astype(np.float64)
     cw = (cnt.sum() / np.maximum(cnt, 1)) ** 0.5; cw = torch.tensor(cw / cw.mean(), dtype=torch.float32, device=dev)
-    groups = [{'params': model['tone'].parameters(), 'lr': a.lr * 10}] + ([] if frozen else [{'params': model['base'].parameters(), 'lr': a.lr}])
+    head_params = [p for k in model if k != 'base' for p in model[k].parameters()]
+    groups = [{'params': head_params, 'lr': a.lr * 10}] + ([] if frozen else [{'params': model['base'].parameters(), 'lr': a.lr}])
     opt = torch.optim.AdamW(groups, weight_decay=0.01); sch = get_cosine_schedule_with_warmup(opt, a.warmup, a.steps)
-    print(f'TRAIN arm {a.arm} clips {len(teach)} ({sum(r["dur"] for r in teach) / 3600:.2f} h) vowels {int(cnt.sum())} '
-          f'class counts {dict(zip(NAMES, cnt.astype(int).tolist()))} weights {[round(x, 2) for x in cw.tolist()]} anchor {len(arows)} frozen {frozen}', flush=True)
-    global _W; _W = (teach, anc, arows, a.arm != 'A')
+    nph = sum(r.get('round') == 'p5' for r in teach)
+    print(f'TRAIN arm {a.arm} clips {len(teach)} ({sum(r["dur"] for r in teach) / 3600:.2f} h, {nph} phrases) vowels {int(cnt.sum())} '
+          f'class counts {dict(zip(NAMES, cnt.astype(int).tolist()))} weights {[round(x, 2) for x in cw.tolist()]} anchor {len(arows)} frozen {frozen} ctx {"ctx" in model}', flush=True)
+    global _W; _W = (teach, anc, arows, a.arm in F0_ARMS)
     for i, r in enumerate(teach): r['_i'] = i
     urng = random.Random(0); units = units_of(teach, urng); ui = 0; arng = random.Random(10 ** 6); aorder = list(range(len(arows))); arng.shuffle(aorder); ai = 0
     half = a.batch_seconds / 2
 
     def plan(s):
         nonlocal units, ui, ai
-        tu, secs = [], 0.0
+        tu, secs, psecs = [], 0.0, 0.0
         while secs < half:
             if ui >= len(units): units = units_of(teach, urng); ui = 0
-            u = units[ui]; ui += 1; tu.append([r['_i'] for r in u]); secs += sum(r['dur'] + 0.35 for r in u)
+            u = units[ui]; ui += 1; us = sum(r['dur'] + 0.35 for r in u)
+            if u[0].get('round') == 'p6':  # pseudo-phrases (phase 6b): at most half of the teacher seconds
+                if psecs + us > half / 2: continue
+                psecs += us
+            tu.append([r['_i'] for r in u]); secs += us
         au, secs = [], 0.0
         while not frozen and secs < half:  # the frozen arm trains no CTC head, so anchor rows would be wasted compute
             if ai >= len(aorder): arng.shuffle(aorder); ai = 0
@@ -176,7 +236,7 @@ def cmd_train(a):
         loss = 0
         if vows:
             with torch.autocast('cuda', dtype=torch.bfloat16):
-                lg = model['tone'](pool(o.detach() if frozen else o, vows, dev))
+                lg = tone_logits(model, o.detach() if frozen else o, vows, dev)
             y = torch.tensor([v[3] for v in vows], device=dev); lt = F.cross_entropy(lg.float(), y, weight=cw)
             loss = loss + lt; L['tone'].append(lt.item()); acc.append((lg.argmax(-1) == y).float().mean().item())
         if not frozen:
@@ -201,7 +261,7 @@ def cmd_train(a):
     print('TRAINDONE', step, f'{time.time() - t0:.0f}s', flush=True)
 
 
-# ---------------------------------------------------------------- eval
+# ---------------------------------------------------------------- decoding and spans
 def greedy_path(logits, vocab):
     """CTC greedy decode keeping the frame of every emitted char: [(char, frame)]."""
     out, prev = [], None
@@ -211,21 +271,33 @@ def greedy_path(logits, vocab):
     return out
 
 
+def spans_from_chars(chars, Tn):
+    """[(char, first frame)] of one or more space-separated toned words -> (toned text, segment string, spans per TBU).
+    Words are decomposed separately (no gbarali across word boundaries). A TBU with no emitted char (an elided vowel
+    that decompose() restores) gets span None."""
+    words, cur = [], []
+    for c, f in chars:
+        if c == ' ':
+            if cur: words.append(cur); cur = []
+        else: cur.append((c, f))
+    if cur: words.append(cur)
+    texts, segs, spans = [], [], []
+    for n, wd in enumerate(words):
+        word = T.written_norm(''.join(c for c, _ in wd))
+        if not word: continue
+        end = words[n + 1][0][1] if n + 1 < len(words) else Tn  # a word's last vowel ends where the next word starts
+        seg, labs = T.decompose(word); letters = [(c, f) for c, f in wd if c not in MARKS and c not in T.DROP and c != T.NAS]  # ߲ stays inside its vowel's span
+        vf = [(i, f) for i, (c, f) in enumerate(letters) if c in T.TBU]; k = 0
+        for lab in labs:
+            if lab == '-' or k >= len(vf): spans.append(None); continue
+            i, f = vf[k]; k += 1; nxt = letters[i + 1][1] if i + 1 < len(letters) else end
+            spans.append((f, max(f + 1, nxt)))
+        texts.append(word); segs.append(seg)
+    return ' '.join(texts), ' '.join(segs), spans
+
+
 def hyp_spans(path, Tn):
-    """Toned greedy path -> (toned word, segment string, [(f0, f1) or None per TBU of the segment string]).
-    Elided vowels that decompose() restores have no emitted char: span None (class forced to elided)."""
-    word = T.written_norm(''.join(c for c, _ in path).replace(' ', ''))
-    seg, labs = T.decompose(word)
-    emitted = [(c, f) for c, f in path if c != ' ' and not (ord(c) >= 0x07EB and ord(c) <= 0x07F3)]  # drop tone marks
-    letters = [(c, f) for c, f in emitted if c not in T.DROP]
-    vf = [(i, f) for i, (c, f) in enumerate(letters) if c in T.TBU]
-    spans, k = [], 0
-    for lab in labs:
-        if lab == '-' : spans.append(None); continue
-        if k >= len(vf): spans.append(None); continue
-        i, f = vf[k]; k += 1; nxt = letters[i + 1][1] if i + 1 < len(letters) else Tn
-        spans.append((f, max(f + 1, nxt)))
-    return word, seg, spans
+    return spans_from_chars(path, Tn)
 
 
 def align_units(ref, hyp):
@@ -257,7 +329,7 @@ def tone_score(items):
         for rs, rc, hs, hc, _ in its:
             pairs, _, _ = align_units(rs, hs); ri, hi = tbu_index(rs), tbu_index(hs)
             for i, j in pairs:
-                if i in ri and j in hi and rc[ri[i]] >= 0 and 0 <= hc[hi[j]] < NCLS: conf[rc[ri[i]], hc[hi[j]]] += 1
+                if i in ri and j in hi and ri[i] < len(rc) and hi[j] < len(hc) and rc[ri[i]] >= 0 and 0 <= hc[hi[j]] < NCLS: conf[rc[ri[i]], hc[hi[j]]] += 1
         n = conf.sum(); tp = np.diag(conf); prec = tp / np.maximum(conf.sum(0), 1); rec = tp / np.maximum(conf.sum(1), 1)
         f1 = 2 * prec * rec / np.maximum(prec + rec, 1e-9); present = conf.sum(1) > 0
         return {'aligned_vowels': int(n), 'acc': float(tp.sum() / max(n, 1)), 'macro_f1': float(f1[present].mean()) if present.any() else 0.0,
@@ -266,18 +338,65 @@ def tone_score(items):
     return {'all': agg(items), 'marked': agg([x for x in items if x[4]]), 'unmarked': agg([x for x in items if not x[4]])}
 
 
-def cmd_eval(a):
-    import torch, torch.nn as nn
+# ---------------------------------------------------------------- phrase alignment (round 5)
+def cmd_align_phrases(a):
+    """Forced CTC alignment of every phrase's toned text through a checkpoint's `nko` head -> vowel spans (seconds,
+    relative to the clip) written into <data>/index.jsonl (original kept as index.unaligned.jsonl)."""
+    import torch
     from transformers import SeamlessM4TFeatureExtractor
-    ck = torch.load(a.ckpt, map_location='cpu', weights_only=False); vocab, heads = ck['vocab'], ck['heads']
-    base = build(vocab, heads); has_tone = any(k.startswith('tone.') for k in ck['state'])
-    if has_tone:
-        model = nn.ModuleDict({'base': base, 'tone': tone_head(base.enc.config.output_hidden_size)}); model.load_state_dict({k: v.float() for k, v in ck['state'].items()})
-    else:
-        base.load_state_dict({k: v.float() for k, v in ck['state'].items()}); model = nn.ModuleDict({'base': base})
-    model = model.cuda().eval(); fe = SeamlessM4TFeatureExtractor.from_pretrained('facebook/w2v-bert-2.0')
-    held = load_r3(a.data, 'heldout'); use_f0 = has_tone and ck.get('arm') != 'A'
+    from pitch_evidence import ctc_align
+    model, ck, _ = load_tone_model(a.ckpt); model = model.cuda().eval(); vocab = ck['vocab']['nko']; cid = {c: i + 1 for i, c in enumerate(vocab)}
+    fe = SeamlessM4TFeatureExtractor.from_pretrained('facebook/w2v-bert-2.0')
+    src = f'{a.data}/index.jsonl'; bak = f'{a.data}/index.unaligned.jsonl'
+    if not os.path.exists(bak): shutil.copy2(src, bak)
+    rows = [json.loads(l) for l in open(bak, encoding='utf-8')]; import soundfile as sf
+    ok = fail = 0; out = []
+    for r in rows:
+        w, sr = sf.read(f'{a.data}/clips/{r["id"]}.flac', dtype='float32', always_2d=False); w = to16k(w, sr)
+        x = fe([w], sampling_rate=SR, return_tensors='pt', return_attention_mask=True)
+        with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+            o = model['base'].enc(input_features=x['input_features'].cuda(), attention_mask=x['attention_mask'].cuda()).last_hidden_state
+            lp = model['base'].heads['nko'](o)[0].float().log_softmax(-1).cpu().numpy()
+        text = ' '.join(T.written_norm(wd) for wd in r['nko'].split()); tgt = [cid[c] for c in text if c in cid]
+        chars = [c for c in text if c in cid]
+        first = ctc_align(lp, tgt) if tgt else None
+        if first is None:
+            r['vowels'] = [{'start': None, 'end': None, 'tbu': None, 'f0_mean': None} for _ in r['cls']]; r['aligned'] = False; fail += 1
+        else:
+            _, seg, spans = spans_from_chars(list(zip(chars, first)), lp.shape[0])
+            if len(spans) != len(r['cls']): spans = (spans + [None] * len(r['cls']))[:len(r['cls'])]
+            r['vowels'] = [({'start': round(s[0] * FRAME, 3), 'end': round(s[1] * FRAME, 3), 'tbu': None, 'f0_mean': None} if s else
+                            {'start': None, 'end': None, 'tbu': None, 'f0_mean': None}) for s in spans]
+            r['aligned'] = True; ok += 1
+        out.append(r)
+    with open(src, 'w', encoding='utf-8') as f:
+        for r in out: f.write(json.dumps(r, ensure_ascii=False) + '\n')
+    nv = sum(v['start'] is not None for r in out for v in r['vowels']); tot = sum(len(r['cls']) for r in out)
+    print(f'ALIGNED phrases {ok} failed {fail} vowels with spans {nv}/{tot}', flush=True)
+
+
+# ---------------------------------------------------------------- eval
+def cmd_eval(a):
+    import torch
+    from transformers import SeamlessM4TFeatureExtractor
+    model, ck, has_tone = load_tone_model(a.ckpt); vocab = ck['vocab']; model = model.cuda().eval()
+    fe = SeamlessM4TFeatureExtractor.from_pretrained('facebook/w2v-bert-2.0')
+    held = load_r3(a.data, 'heldout'); use_f0 = has_tone and ck.get('arm') in F0_ARMS
     import tagger as TG; tm, tcid, tlv = TG.load_tagger(a.tagger)
+    lm = None
+    if a.lm:
+        import lm_beam as LB; from pitch_evidence import ctc_align
+        lm = LB.CharLM(a.lm); nk_cid = {c: i + 1 for i, c in enumerate(vocab['nko'])}
+    if a.split != 'all':  # PREREG-r6a: dev = first 40% of each set's held-out lessons by sorted sha256 hex
+        import hashlib
+        def dev_of(rows):
+            ls = sorted({r['lesson'] for r in rows}, key=lambda x: hashlib.sha256(x.encode()).hexdigest()); return set(ls[:int(np.ceil(0.4 * len(ls)))])
+        groups = {}
+        for r in held: groups.setdefault('phrases' if r.get('round') == 'p5' else 'words', []).append(r)
+        keep = set()
+        for rows in groups.values():
+            d = dev_of(rows); keep |= {r['id'] for r in rows if (r['lesson'] in d) == (a.split == 'dev')}
+        held = [r for r in held if r['id'] in keep]
 
     def run(w):
         x = fe([w], sampling_rate=SR, return_tensors='pt', return_attention_mask=True)
@@ -288,58 +407,80 @@ def cmd_eval(a):
 
     def classify(o, spans, track):
         vows = [(0, s[0], s[1], 0, f0_feats(track, s[0] * FRAME, s[1] * FRAME) if use_f0 else np.zeros(NF0, np.float32)) for s in spans if s]
-        pred = []
+        p = []
         if vows:
-            with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16): p = model['tone'](pool(o, vows, 'cuda')).argmax(-1).tolist()
-        else: p = []
-        k = 0
+            with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16): p = tone_logits(model, o, vows, 'cuda').argmax(-1).tolist()
+        pred, k = [], 0
         for s in spans:
             if s is None: pred.append(3)
             else: pred.append(p[k]); k += 1
         return pred
 
     def tagger_cls(seg):
-        try: return [CLS_OF.get(l, 0) for l, _ in TG.predict_seg(tm, [seg], tcid, tlv, 'cpu')[0]]
+        try: return [CLS_OF.get(l, 0) for wd in seg.split() for l, _ in TG.predict_seg(tm, [wd], tcid, tlv, 'cpu')[0]]
         except Exception: return [0] * len(tbu_index(seg))
 
     def compose(seg, cls):
-        longs = [u[2] for u in T.seg_units(seg) if u[0] in T.TBU]
-        try: return T.compose(seg, [mark_for(c, l) for c, l in zip(cls, longs)])
-        except Exception: return seg
+        out, k = [], 0
+        for wd in seg.split():
+            longs = [u[2] for u in T.seg_units(wd) if u[0] in T.TBU]; labs = [mark_for(c, l) for c, l in zip(cls[k:k + len(longs)], longs)]; k += len(longs)
+            try: out.append(T.compose(wd, labs))
+            except Exception: out.append(wd)
+        return ' '.join(out)
 
-    sys_items = {'classifier': [], 'ctc_marks': [], 'tagger': [], 'oracle_spans': []}; cont = {'classifier': [], 'ctc_marks': []}; hyps = []; dump = {}
-    for r in held:
-        o, lg = run(r['w'].astype(np.float32) / 32767); Tn = o.shape[1]
-        path = greedy_path(lg['nko'], vocab['nko']); word, seg, spans = hyp_spans(path, Tn)
-        if a.dump_logits: dump[r['id']] = lg['nko'].log_softmax(-1).cpu().numpy().astype(np.float16)
-        ctc_cls = [CLS_OF.get(l, 0) for l in T.decompose(word)[1]]; ref_cls = r['cls']
-        sys_items['ctc_marks'].append((r['seg'], ref_cls, seg, ctc_cls, r['marked'])); sys_items['tagger'].append((r['seg'], ref_cls, seg, tagger_cls(seg), r['marked']))
-        cont['ctc_marks'].append((r['nko'], word, r['marked'])); rec = {'id': r['id'], 'ref': r['nko'], 'marked': r['marked'], 'ctc': word}
-        if has_tone:
-            cls = classify(o, spans, r['f0']); sys_items['classifier'].append((r['seg'], ref_cls, seg, cls, r['marked']))
-            comp = compose(seg, cls); cont['classifier'].append((r['nko'], comp, r['marked'])); rec['classifier'] = comp
-            ospans = [((int(v['start'] / FRAME), max(int(v['start'] / FRAME) + 1, int(np.ceil(v['end'] / FRAME)))) if v['start'] is not None else None) for v in r['vowels']]
-            sys_items['oracle_spans'].append((r['seg'], ref_cls, r['seg'], classify(o, ospans, r['f0']), r['marked']))
-        hyps.append(rec)
-    res = {'ckpt': a.ckpt, 'arm': ck.get('arm'), 'step': ck.get('step'), 'heldout_hits': len(held), 'heldout_lessons': len({r['lesson'] for r in held}),
-           'tone': {k: tone_score(v) for k, v in sys_items.items() if v}, 'round2_metrics': {k: score(v) for k, v in cont.items() if v}}
+    sets = {}
+    for r in held: sets.setdefault('phrases' if r.get('round') == 'p5' else 'words', []).append(r)
+    res = {'ckpt': a.ckpt, 'arm': ck.get('arm'), 'step': ck.get('step'), 'split': a.split, 'lm': a.lm, 'alpha': a.alpha, 'beta': a.beta, 'sets': {}}; hyps = []; dump = {}
+    for sname, rows in sets.items():
+        sys_items = {'classifier': [], 'ctc_marks': [], 'tagger': [], 'oracle_spans': [], 'lm_classifier': [], 'lm_marks': [], 'lm_tagger': []}; cont = {'classifier': [], 'ctc_marks': [], 'lm_classifier': [], 'lm_marks': []}
+        for r in rows:
+            o, lg = run(r['w'].astype(np.float32) / 32767); Tn = o.shape[1]
+            path = greedy_path(lg['nko'], vocab['nko']); word, seg, spans = hyp_spans(path, Tn)
+            if a.dump_logits: dump[r['id']] = lg['nko'].log_softmax(-1).cpu().numpy().astype(np.float16)
+            ctc_cls = [CLS_OF.get(l, 0) for wd in word.split() for l in T.decompose(wd)[1]]; ref_cls = r['cls']
+            sys_items['ctc_marks'].append((r['seg'], ref_cls, seg, ctc_cls, r['marked'])); sys_items['tagger'].append((r['seg'], ref_cls, seg, tagger_cls(seg), r['marked']))
+            cont['ctc_marks'].append((r['nko'], word, r['marked'])); rec = {'id': r['id'], 'set': sname, 'ref': r['nko'], 'marked': r['marked'], 'ctc': word}
+            if has_tone:
+                cls = classify(o, spans, r['f0']); sys_items['classifier'].append((r['seg'], ref_cls, seg, cls, r['marked']))
+                comp = compose(seg, cls); cont['classifier'].append((r['nko'], comp, r['marked'])); rec['classifier'] = comp
+            if lm is not None:  # phase 6a: LM-fused letters, then the classifier on the chosen string's aligned spans
+                lpn = lg['nko'].log_softmax(-1).cpu().numpy(); nb = LB.prefix_beam_lm(lpn, vocab['nko'], lm, a.alpha, a.beta, beam=a.beam)
+                best = nb[0][0].strip() or word; tgt = [nk_cid[c] for c in best if c in nk_cid]; first = ctc_align(lpn, tgt) if tgt else None
+                if first is None: lword, lseg, lspans = word, seg, spans
+                else: lword, lseg, lspans = spans_from_chars(list(zip([c for c in best if c in nk_cid], first)), Tn)
+                lm_cls = [CLS_OF.get(l, 0) for wd in lword.split() for l in T.decompose(wd)[1]]
+                sys_items['lm_marks'].append((r['seg'], ref_cls, lseg, lm_cls, r['marked'])); cont['lm_marks'].append((r['nko'], lword, r['marked']))
+                sys_items['lm_tagger'].append((r['seg'], ref_cls, lseg, tagger_cls(lseg), r['marked'])); rec['lm'] = lword
+                if has_tone:
+                    lc = classify(o, lspans, r['f0']); sys_items['lm_classifier'].append((r['seg'], ref_cls, lseg, lc, r['marked']))
+                    lcomp = compose(lseg, lc); cont['lm_classifier'].append((r['nko'], lcomp, r['marked'])); rec['lm_classifier'] = lcomp
+                if any(v['start'] is not None for v in r['vowels']):
+                    ospans = [((int(v['start'] / FRAME), max(int(v['start'] / FRAME) + 1, int(np.ceil(v['end'] / FRAME)))) if v['start'] is not None else None) for v in r['vowels']]
+                    sys_items['oracle_spans'].append((r['seg'], ref_cls, r['seg'], classify(o, ospans, r['f0']), r['marked']))
+            hyps.append(rec)
+        res['sets'][sname] = {'heldout_hits': len(rows), 'heldout_lessons': len({r['lesson'] for r in rows}),
+                              'tone': {k: tone_score(v) for k, v in sys_items.items() if v}, 'round2_metrics': {k: score(v) for k, v in cont.items() if v}}
     anc = Anchor(a.anchor); te, tl = 0, 0
     for r in [r for r in anc.rows if r['split'] == 'test']:
         h = norm(greedy(run(anc.wav(r))[1]['latin'], vocab['latin'])); te += edit(r['latin'], h); tl += len(r['latin'])
     res['afvoices_test_latin_cer'] = te / max(1, tl)
+    if 'words' in res['sets']: res.update({k: res['sets']['words'][k] for k in ('heldout_hits', 'heldout_lessons', 'tone', 'round2_metrics')})  # round-3/4 layout
     json.dump(res, open(a.out, 'w'), indent=1, ensure_ascii=False)
     if a.dump_logits: np.savez_compressed(a.dump_logits, vocab=np.array(vocab['nko'], dtype=object), **dump)
     with open(a.out.replace('.json', '_hyps.jsonl'), 'w', encoding='utf-8') as f:
         for h in hyps: f.write(json.dumps(h, ensure_ascii=False) + '\n')
-    print('EVAL', json.dumps({k: {g: round(v[g]['acc'], 3) for g in ('all', 'marked')} for k, v in res['tone'].items()}), 'latinCER', round(res['afvoices_test_latin_cer'], 4), flush=True)
+    print('EVAL', json.dumps({s: {k: {g: round(v[g]['acc'], 3) for g in ('all', 'marked')} for k, v in d['tone'].items()} for s, d in res['sets'].items()}),
+          'latinCER', round(res['afvoices_test_latin_cer'], 4), flush=True)
 
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); s = p.add_subparsers(dest='cmd', required=True)
-    x = s.add_parser('train'); x.add_argument('--init'); x.add_argument('--data'); x.add_argument('--anchor'); x.add_argument('--arm', choices='ABC')
+    x = s.add_parser('train'); x.add_argument('--init'); x.add_argument('--data'); x.add_argument('--anchor'); x.add_argument('--arm', choices='ABCDE')
     x.add_argument('--out'); x.add_argument('--steps', type=int, default=4000); x.add_argument('--lr', type=float, default=2e-5); x.add_argument('--warmup', type=int, default=200)
     x.add_argument('--batch-seconds', type=float, default=100); x.add_argument('--save-every', type=int, default=1000); x.add_argument('--workers', type=int, default=24)
     x.add_argument('--grad-ckpt', type=int, default=1)
     x = s.add_parser('eval'); x.add_argument('--ckpt'); x.add_argument('--data'); x.add_argument('--anchor'); x.add_argument('--tagger'); x.add_argument('--out')
-    x.add_argument('--dump-logits', default='')
-    a = p.parse_args(); {'train': cmd_train, 'eval': cmd_eval}[a.cmd](a)
+    x.add_argument('--dump-logits', default=''); x.add_argument('--lm', default=''); x.add_argument('--alpha', type=float, default=0.0)
+    x.add_argument('--beta', type=float, default=0.0); x.add_argument('--beam', type=int, default=16); x.add_argument('--split', choices=['all', 'dev', 'test'], default='all')
+    x = s.add_parser('align-phrases'); x.add_argument('--ckpt'); x.add_argument('--data')
+    a = p.parse_args(); {'train': cmd_train, 'eval': cmd_eval, 'align-phrases': cmd_align_phrases}[a.cmd](a)
