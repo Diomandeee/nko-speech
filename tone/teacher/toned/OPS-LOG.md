@@ -54,3 +54,6 @@
   While doing that, `pgrep -f "bash run_r6b.sh"` matched the ssh session's own command line and killed it: use
   bracketed patterns like `[r]un_r6b` in pgrep/grep over ps. Claim failed (+1.3 vs +2.0). Box destroyed 23:47Z after
   F, G and the pseudo clips verified on Mac4 by sha256. Credit $6.56.
+- 02:29-02:50Z (Oct 25) phase 7 on an A100 PCIE 40 GB (Japan, $0.34/h, 57598146): round 5 E transcribed three
+  held-out lessons (134.9 min, 21,756 words, ~91% in lexicon, ~15% low-confidence tone). Box destroyed after the
+  transcripts were on Mac4. Credit $6.28. Transcripts in GCS as nko-tone-p7-transcripts-20261025.

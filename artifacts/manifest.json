@@ -573,6 +573,17 @@
    "producer_machine": "vast-h100",
    "source": "Arm G control: as F with pseudo-phrase tone classes shuffled within each phrase. Sentences 55.2%, words 65.8%. Kept for the record; not a usable model",
    "created_at": "2026-10-25T00:12:42Z"
+  },
+  {
+   "name": "nko-tone-p7-transcripts-20261025",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-p7-transcripts-20261025/fb7c86f5a34c/p7_transcripts.tar",
+   "sha256": "fb7c86f5a34cdd1cd727991a72d91c815df21fefcec2114ed5d5bfa653945b64",
+   "bytes": 2156544,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-a100",
+   "source": "Phase 7: whole-lesson transcripts of three held-out Baba lessons (7eUCBnvtnS4, ImxgjPySh7k, lPTLJBmgjZA; 134.9 min, 21,756 words) by nko-tone-r5-E-20261024 with greedy letters + classifier marks; per-segment toned N'Ko, Latin reading, lexicon and tone-confidence flags (.txt readable, .jsonl structured), README, transcribe.py as run",
+   "created_at": "2026-10-25T02:49:27Z"
   }
  ]
 }
