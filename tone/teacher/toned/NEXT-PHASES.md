@@ -116,7 +116,11 @@ read speech only); (c) accept "Baba's tone" as the claim for now. Until one of t
 Addendum for 6a: the nicolingua text (plus `written_lexicon.txt`, 189K forms) supports a toned N'Ko character or word
 n-gram LM for decoding, which should beat the lexicon-only rescoring, and it is Baba-domain text for the Baba test.
 
-### Phase 7: whole-lesson transcription (product shape, ~1 h GPU)
+### Phase 7: DONE 2026-10-25 02:50Z (p7/README.md). Three held-out lessons transcribed end to end by round 5 E
+(134.9 min, 21,756 words, ~91% in lexicon, ~15% low-confidence tone), sent to Mohamed to read; read-aloud lines come out
+close to the slide text. Next: Mohamed's reading decides what to fix. Original plan kept below.
+
+### Phase 7 (as planned): whole-lesson transcription (product shape, ~1 h GPU)
 VAD or fixed windows over a full lesson, E end to end, output toned N'Ko with per-vowel tone confidence and the
 lexicon flag per word; produce 3 lessons for Mohamed to read. This is the first artifact a reader can judge, and the
 first place the 85% sentence number meets reality (explanatory speech, not read lines).
