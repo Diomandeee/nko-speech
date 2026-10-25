@@ -60,3 +60,6 @@
 - 03:45-04:05Z Djoko pilot on an A100 PCIE (57605720). Audio from the private HF dataset (no new downloads). First run:
   the id list was built with `ls`, which Mac4's rtk wrapper rewrites with sizes, so two episodes were "missing"; and
   numpy ints broke json.dumps. Fixed (ids from the file list, explicit int()), re-run in full. Box destroyed 04:05Z.
+- 10:20-15:50Z round 7 on an A100 PCIE 40 GB (Vast): 244 + 12 Djoko episodes fetched from the private HF dataset to
+  Mac4 (2.98 GB) and shipped at the cap. One transient HF failure loading w2v-bert on the box (retried fine). Decode
+  60 h -> 4.5 h kept; H and G trained 89 min each; evals and Djoko transcripts for H, G, E. Claim failed.
