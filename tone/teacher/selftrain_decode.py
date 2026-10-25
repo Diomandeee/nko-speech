@@ -46,7 +46,7 @@ def decode(path):
 def main():
     import torch, soundfile as sf
     from transformers import SeamlessM4TFeatureExtractor
-    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--audio'); ap.add_argument('--lessons'); ap.add_argument('--lexicon'); ap.add_argument('--out')
+    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--audio'); ap.add_argument('--lessons'); ap.add_argument('--lexicon'); ap.add_argument('--out'); ap.add_argument('--filters', default='lex,pitch,conf')
     a = ap.parse_args(); os.makedirs(f'{a.out}/clips', exist_ok=True)
     model, ck, _ = load_tone_model(a.ckpt); model = model.cuda().eval(); vocab = ck['vocab']['nko']
     fe = SeamlessM4TFeatureExtractor.from_pretrained('facebook/w2v-bert-2.0')
@@ -54,8 +54,8 @@ def main():
     lessons = [l.strip() for l in open(a.lessons) if l.strip()]
     stats = collections.Counter(); kept = []; allseg = open(f'{a.out}/segments_all.jsonl', 'w', encoding='utf-8'); idx = open(f'{a.out}/index.jsonl', 'w', encoding='utf-8')
     for li, les in enumerate(lessons):
-        src = next((f'{a.audio}/{les}{e}' for e in ('.mka', '.m4a', '.webm', '.wav') if os.path.exists(f'{a.audio}/{les}{e}')), None)
-        if not src: stats['no_audio'] += 1; continue
+        src = next((f'{a.audio}/{les}{e}' for e in ('.mka', '.opus', '.m4a', '.webm', '.wav') if os.path.exists(f'{a.audio}/{les}{e}')), None)
+        if not src: stats['no_audio'] += 1; print(f'NO_AUDIO {les}', flush=True); continue
         w = decode(src); dur = len(w) / SR; stats['hours_decoded'] += dur / 3600
         # 1) windows -> per-frame argmax ids, max-prob, and encoder features kept per window for span pooling
         starts = np.arange(0, max(dur - EDGE, 0.01), HOP)
@@ -103,7 +103,7 @@ def main():
                        'pitch_n': n_hl, 'pitch_agree': round(agree / n_hl, 3) if n_hl else None, 'conf_v': round(conf_v, 3), 'conf_l': round(conf_l, 3)}
                 ok = {'lex': lexhit >= LEX_MIN, 'pitch': pitch_ok, 'conf': conf_v >= CONF_V and conf_l >= CONF_L}
                 for kk, v in ok.items(): stats[f'pass_{kk}'] += v
-                stats['candidates'] += 1; row['keep'] = all(ok.values()); allseg.write(json.dumps(row, ensure_ascii=False) + '\n')
+                stats['candidates'] += 1; row['keep'] = all(ok[k] for k in a.filters.split(','))  # PREREG-r7: pitch can be left out; allseg.write(json.dumps(row, ensure_ascii=False) + '\n')
                 if not row['keep']: continue
                 cid = f'p6_{les}_{len(kept):05d}'; sf.write(f'{a.out}/clips/{cid}.flac', aud, SR)
                 # compose the toned transcript word by word from the segment string and the predicted classes

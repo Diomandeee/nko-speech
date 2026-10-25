@@ -595,6 +595,50 @@
    "producer_machine": "vast-a100",
    "source": "Djoko pilot (PREREG-djoko.md, RESULTS-djoko.md): round 5 E on 10 Djoko episodes (2.2 h, multi-speaker sitcom audio from the private HF dataset) vs 3 Baba held-out lessons in the same run. Label-free: pitch agreement 57.0% vs 56.6%, nko/latin letter consistency CER 0.128 vs 0.089, lexicon rate 85.9% vs 91.1%; both pre-registered carry-over checks pass, tone proxy near chance on both sides. Transcripts (.txt/.jsonl), report, transcribe.py with --metrics. Derived from Djoko audio; internal only",
    "created_at": "2026-10-25T04:09:13Z"
+  },
+  {
+   "name": "nko-tone-r7-eval-20261025",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-r7-eval-20261025/68b6149cddbe/r7_eval_docs.tar",
+   "sha256": "68b6149cddbe297a3e3786f81383b768d5ddc40f1243354cf8335b8e14f2d9f2",
+   "bytes": 16939520,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Round 7 record: PREREG-r7.md, RESULTS-r7.md (Djoko multi-speaker self-training FAILS: Djoko pitch agreement 55.2% vs E 56.1%, Baba tone -1.1/-1.4), evals for H/G/E on Baba held-out sets, transcripts of 12 held-out Djoko episodes per arm with metrics, all 15,649 candidate segments, episode pool lists, run_r7.sh, selftrain_decode.py and transcribe.py as run, updated NEXT-PHASES and OPS-LOG",
+   "created_at": "2026-10-25T16:01:19Z"
+  },
+  {
+   "name": "djoko-tone-r7-pseudo-20261025",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/djoko-tone-r7-pseudo-20261025/bb3348f9e7aa/pseudo_r7.tar",
+   "sha256": "bb3348f9e7aab6551bec83b6a520d6e92e16542035471923aba9466c6313320f",
+   "bytes": 334305280,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-a100",
+   "source": "Round 7 pseudo-phrases: round 5 E transcripts of 244 Djoko episodes kept by lexicon + confidence filters: 4,601 segments, 4.52 h (16 kHz flac + index.jsonl with model marks and spans). Model output, not labels. Derived from Djoko audio; internal only",
+   "created_at": "2026-10-25T16:04:22Z"
+  },
+  {
+   "name": "nko-tone-r7-H-20261025",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-r7-H-20261025/012996a9a825/tone_r7_H_step4000.pt",
+   "sha256": "012996a9a825237c61609acc69ba54b0ed88a56a11a5e7a9e781cb375b571af0",
+   "bytes": 1219458874,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-a100",
+   "source": "Arm H: round 5 E recipe + Djoko pseudo-phrases. Fails PREREG-r7 (Djoko pitch agreement 55.2% vs 56.1%; Baba words 68.9%, sentences 83.8%). Kept for the record. Internal only",
+   "created_at": "2026-10-25T16:15:28Z"
+  },
+  {
+   "name": "nko-tone-r7-G-20261025",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-r7-G-20261025/6fd737f82fac/tone_r7_G_step4000.pt",
+   "sha256": "6fd737f82fac170bf9c62ef0813cf138e72c11a25363b3b06af76d32a8c448c8",
+   "bytes": 1219458874,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-a100",
+   "source": "Arm G control: as H with pseudo-phrase tone classes shuffled. Djoko 49.4%, Baba sentences 60.2%. Not a usable model",
+   "created_at": "2026-10-25T16:26:34Z"
   }
  ]
 }

@@ -125,6 +125,12 @@ VAD or fixed windows over a full lesson, E end to end, output toned N'Ko with pe
 lexicon flag per word; produce 3 lessons for Mohamed to read. This is the first artifact a reader can judge, and the
 first place the 85% sentence number meets reality (explanatory speech, not read lines).
 
+### Round 7 (2026-10-25 15:50Z): Djoko multi-speaker self-training. FAILS (RESULTS-r7.md)
+244 Djoko episodes decoded, 4.5 h kept by lexicon + confidence. Djoko pitch agreement 55.2% vs E 56.1%; Baba tone -1.1
+(words) and -1.4 (sentences). Self-training is closed on both Baba (6b) and Djoko (r7). Next tone gains need labels from
+outside the model: (a) other N'Ko teachers' slide lessons run through the same slide-to-speech pipeline; (b) a small
+toned Djoko test set from a fluent reader (human annotation, Mohamed's call). E stays the reference model.
+
 ### Parked
 - Faster recipe (bigger batches / no checkpointing): needs >93 GB or activation offload; worth ~2x on an H200.
 - Recovering the 23% of word hits dropped for an unvoiced vowel: done in round 4, no gain; closed.
