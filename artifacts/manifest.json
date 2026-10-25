@@ -529,6 +529,50 @@
    "producer_machine": "mac4",
    "source": "Phase 6a record: PREREG-r6a.md, RESULTS-r6a.md (LM + classifier decoder: passes on isolated words, CER 0.340 -> 0.306; fails on sentences, 0.100 -> 0.114; greedy + classifier stays the reference decoder), dev grid, test/dev eval JSON + hypotheses, the letters-only order-6 N'Ko character LM (nicolingua + lexicon, 15 MB), build_lm.py, grid_lm.py, lm_beam.py, train_tone.py as run",
    "created_at": "2026-10-24T18:56:25Z"
+  },
+  {
+   "name": "nko-tone-r6b-eval-20261024",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-r6b-eval-20261024/355afa954fb7/r6b_eval_docs.tar",
+   "sha256": "355afa954fb7bac0e3c767cb49b13cacc2e98c6e0f8f2ab9ded06cf1a81ed542",
+   "bytes": 20942848,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "mac4",
+   "source": "Phase 6b record: PREREG-r6b.md, RESULTS-r6b.md (self-training on a quarter of the lessons: claim FAILS, sentences +1.3 vs a +2.0 bar; shuffled-mark control collapses to 55%, so pseudo-marks are informative), eval JSON + hypotheses for F/G/E, all 30,633 candidate segments with filter scores, run scripts, selftrain_decode.py and train_tone.py as run",
+   "created_at": "2026-10-24T23:47:33Z"
+  },
+  {
+   "name": "baba-tone-r6b-pseudo-20261024",
+   "kind": "datasets",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/datasets/baba-tone-r6b-pseudo-20261024/9267c18546f8/pseudo_clips.tar",
+   "sha256": "9267c18546f88656695e019ef56bf2f01a0e830b09b97c4c3a32987f9ef3f57f",
+   "bytes": 324413440,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "Phase 6b pseudo-phrases: round 5 E's transcripts of 123 unlabelled non-held-out lessons, kept by lexicon + pitch + confidence filters: 5,370 segments, 5.69 h, 101 lessons (16 kHz flac + index.jsonl with model marks and spans). Model output, not human or slide labels; internal only",
+   "created_at": "2026-10-24T23:50:30Z"
+  },
+  {
+   "name": "nko-tone-r6b-F-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-r6b-F-20261024/37738c1aa665/tone_r6b_F_step4000.pt",
+   "sha256": "37738c1aa6651b7e86f9ea80e5800eb95a7a53471101eda725b92bbee005d492",
+   "bytes": 1219458874,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "Arm F: round 5 E recipe + pseudo-phrases. Held-out marked tone: sentences 86.5% (E 85.2), words 72.4% (E 69.8); word letters CER 0.366 (E 0.337). Fails the pre-registered sentence bar. Best isolated-word tone model, letter caveat. Internal only, not for release",
+   "created_at": "2026-10-25T00:01:37Z"
+  },
+  {
+   "name": "nko-tone-r6b-G-20261024",
+   "kind": "checkpoints",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/checkpoints/nko-tone-r6b-G-20261024/e7e4a63172dd/tone_r6b_G_step4000.pt",
+   "sha256": "e7e4a63172dda1bf155147f8f567f21aff24f5617afabeaf9d0b139f04f34a6d",
+   "bytes": 1219458874,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-h100",
+   "source": "Arm G control: as F with pseudo-phrase tone classes shuffled within each phrase. Sentences 55.2%, words 65.8%. Kept for the record; not a usable model",
+   "created_at": "2026-10-25T00:12:42Z"
   }
  ]
 }
