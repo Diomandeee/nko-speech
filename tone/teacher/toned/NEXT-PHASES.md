@@ -89,7 +89,13 @@ untoned CER (spaces removed) and marked-vowel tone acc vs E greedy; pass = CER b
 by more than 0.5. Risk: the lexicon has 189K toned forms but phrases contain words outside it (66-70% of single-word
 hyps found a lexicon word; sentences will be lower), so per-word fallback to greedy is required.
 
-### Phase 6b: self-training on the unlabelled ~400 h (step 3 of PREREG-r5; ~1.5 h GPU, ~$8)
+### Phase 6b: DONE 23:40Z (RESULTS-r6b.md). Claim FAILS as pre-registered: on a quarter of the lessons (123, 84.9 h)
+the filters kept 5.69 h; F (+ pseudo-phrases) reached 86.5% on sentences vs E 85.2 (+1.3, bar +2.0) and 72.4% on words
+vs 69.8 (but word letters CER 0.366 vs 0.337). Control G with shuffled marks collapsed to 55%, so pseudo-marks carry
+signal, just not enough. Do not scale this recipe to the other three quarters. E stays the reference; F kept as the best
+isolated-word tone model. Original plan kept below.
+
+### Phase 6b (as planned): self-training on the unlabelled ~400 h (step 3 of PREREG-r5; ~1.5 h GPU, ~$8)
 Decode all 532 lessons with E (chunked, 20-30 s windows), keep segments that pass three independent filters:
 (1) lexicon agreement of the letters, (2) per-vowel pitch agreement of the predicted marks with F0 (the E2t2 machinery:
 high above / low below the window median by a margin), (3) model confidence (mean max-prob). Pre-register the filter

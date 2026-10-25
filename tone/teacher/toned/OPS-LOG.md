@@ -48,3 +48,9 @@
   sha256 byte 2 % 4 == 0; audio uploaded from Mac4 to an H100 via Vast's SSH proxy at the cap (~70 min of uploads
   including both checkpoints and the r4/phrase sets). Decoder: selftrain_decode.py (20 s windows, pause splits, lexicon /
   pitch / confidence filters). Then arms F (pseudo-phrases) and G (shuffled-mark control), evals of F, G, E.
+- 19:10-23:40Z phase 6b on H100 PCIE 57551907 (via Vast's SSH proxy). The decoder's final summary crashed on numpy
+  types in json (all segments and clips were already written); the chain would have stopped on its DECODE_DONE check,
+  so it was replaced by run_r6b_after.sh (waits for the decode, rebuilds stats from segments_all.jsonl, continues).
+  While doing that, `pgrep -f "bash run_r6b.sh"` matched the ssh session's own command line and killed it: use
+  bracketed patterns like `[r]un_r6b` in pgrep/grep over ps. Claim failed (+1.3 vs +2.0). Box destroyed 23:47Z after
+  F, G and the pseudo clips verified on Mac4 by sha256. Credit $6.56.
