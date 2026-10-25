@@ -584,6 +584,17 @@
    "producer_machine": "vast-a100",
    "source": "Phase 7: whole-lesson transcripts of three held-out Baba lessons (7eUCBnvtnS4, ImxgjPySh7k, lPTLJBmgjZA; 134.9 min, 21,756 words) by nko-tone-r5-E-20261024 with greedy letters + classifier marks; per-segment toned N'Ko, Latin reading, lexicon and tone-confidence flags (.txt readable, .jsonl structured), README, transcribe.py as run",
    "created_at": "2026-10-25T02:49:27Z"
+  },
+  {
+   "name": "nko-tone-djoko-pilot-20261025",
+   "kind": "eval",
+   "gs": "gs://fleet-backup-648527652351/projects/nko-speech/eval/nko-tone-djoko-pilot-20261025/fd629a01b34c/djoko_pilot.tar",
+   "sha256": "fd629a01b34c7c853faf4efa966d269e922edbc26c9bdc933d25a55cf27caf5d",
+   "bytes": 4168704,
+   "producer_commit": "159df68+uncommitted",
+   "producer_machine": "vast-a100",
+   "source": "Djoko pilot (PREREG-djoko.md, RESULTS-djoko.md): round 5 E on 10 Djoko episodes (2.2 h, multi-speaker sitcom audio from the private HF dataset) vs 3 Baba held-out lessons in the same run. Label-free: pitch agreement 57.0% vs 56.6%, nko/latin letter consistency CER 0.128 vs 0.089, lexicon rate 85.9% vs 91.1%; both pre-registered carry-over checks pass, tone proxy near chance on both sides. Transcripts (.txt/.jsonl), report, transcribe.py with --metrics. Derived from Djoko audio; internal only",
+   "created_at": "2026-10-25T04:09:13Z"
   }
  ]
 }

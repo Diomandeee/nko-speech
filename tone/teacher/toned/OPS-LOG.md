@@ -57,3 +57,6 @@
 - 02:29-02:50Z (Oct 25) phase 7 on an A100 PCIE 40 GB (Japan, $0.34/h, 57598146): round 5 E transcribed three
   held-out lessons (134.9 min, 21,756 words, ~91% in lexicon, ~15% low-confidence tone). Box destroyed after the
   transcripts were on Mac4. Credit $6.28. Transcripts in GCS as nko-tone-p7-transcripts-20261025.
+- 03:45-04:05Z Djoko pilot on an A100 PCIE (57605720). Audio from the private HF dataset (no new downloads). First run:
+  the id list was built with `ls`, which Mac4's rtk wrapper rewrites with sizes, so two episodes were "missing"; and
+  numpy ints broke json.dumps. Fixed (ids from the file list, explicit int()), re-run in full. Box destroyed 04:05Z.

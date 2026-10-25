@@ -16,6 +16,10 @@ import tone_tier as T
 from train_toned import SR, norm, greedy
 from train_tone import FRAME, MARKS, NF0, load_tone_model, spans_from_chars, tone_logits, mark_for
 from selftrain_decode import WIN, HOP, EDGE, decode, split_segments
+import pitch_evidence as PE
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'labels'))
+import latin_to_nko as L2N
+from train_toned import edit
 
 LOW_CONF = 0.6
 
@@ -35,13 +39,15 @@ def compose_words(segstr, cls, conf):
 def main():
     import torch
     from transformers import SeamlessM4TFeatureExtractor
-    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--audio'); ap.add_argument('--lessons'); ap.add_argument('--lexicon'); ap.add_argument('--out')
+    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--audio'); ap.add_argument('--lessons'); ap.add_argument('--lexicon'); ap.add_argument('--out'); ap.add_argument('--metrics', type=int, default=0)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     model, ck, _ = load_tone_model(a.ckpt); model = model.cuda().eval(); vocab = ck['vocab']
     fe = SeamlessM4TFeatureExtractor.from_pretrained('facebook/w2v-bert-2.0')
     lex = {''.join(c for c in T.written_norm(l.strip()) if c not in MARKS) for l in open(a.lexicon, encoding='utf-8') if l.strip()}
     for les in [l.strip() for l in open(a.lessons) if l.strip()]:
-        w = decode(f'{a.audio}/{les}.mka'); dur = len(w) / SR; rows = []
+        src = next((f'{a.audio}/{les}{e}' for e in ('.mka', '.opus', '.webm', '.m4a', '.wav') if os.path.exists(f'{a.audio}/{les}{e}')), None)
+        if not src: print(f'MISSING {les}', flush=True); continue
+        w = decode(src); dur = len(w) / SR; rows = []
         for s0 in np.arange(0, max(dur - EDGE, 0.01), HOP):
             a0 = max(0.0, s0 - EDGE); a1 = min(dur, s0 + WIN - EDGE); seg = w[int(a0 * SR):int(a1 * SR)]
             if len(seg) < SR // 2: continue
@@ -66,7 +72,21 @@ def main():
                     else: cls.append(pc[k]); conf.append(pv[k]); k += 1
                 words = compose_words(segstr, cls, conf)
                 latin = norm(greedy(lg['latin'][f0:f1], vocab['latin']))
-                rows.append({'start_s': round(a0 + f0 * FRAME, 2), 'end_s': round(a0 + f1 * FRAME, 2), 'nko': ' '.join(wd for wd, _ in words), 'latin': latin,
+                m = {}
+                if a.metrics:  # PREREG-djoko: pitch agreement of high/low marks, nko-vs-latin letter consistency
+                    t0s = a0 + f0 * FRAME; aud = w[int(t0s * SR):int((a0 + f1 * FRAME) * SR)]; agree = nhl = 0
+                    if len(aud) > SR // 2:
+                        tt, ff = PE.f0_track(aud, SR); st = PE.normalize_f0(tt, ff)
+                        if st is not None:
+                            for sp, c in zip(spans, cls):
+                                if sp is None or c not in (1, 2): continue
+                                mk = (tt >= sp[0] * FRAME) & (tt < sp[1] * FRAME) & ~np.isnan(st)
+                                if mk.sum() < 2: continue
+                                nhl += 1; agree += int(bool(st[mk].mean() > 0) == (c == 1))
+                    la_nko = ''.join(T.decompose(T.nfc(L2N.word_to_nko(x)))[0] for x in latin.split() if x)
+                    nk = ''.join(T.decompose(wd)[0] for wd in segstr.split())
+                    m = {'pitch_n': int(nhl), 'pitch_agree': int(agree), 'cons_err': int(edit(nk, la_nko)), 'cons_len': int(max(1, len(nk)))}
+                rows.append({'start_s': round(a0 + f0 * FRAME, 2), 'end_s': round(a0 + f1 * FRAME, 2), 'nko': ' '.join(wd for wd, _ in words), 'latin': latin, **m,
                              'words': [{'w': wd, 'in_lexicon': ''.join(c for c in wd if c not in MARKS) in lex, 'tone_conf': round(cf, 3)} for wd, cf in words]})
         with open(f'{a.out}/{les}.jsonl', 'w', encoding='utf-8') as f:
             for r in rows: f.write(json.dumps(r, ensure_ascii=False) + '\n')
