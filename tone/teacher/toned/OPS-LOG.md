@@ -63,3 +63,42 @@
 - 10:20-15:50Z round 7 on an A100 PCIE 40 GB (Vast): 244 + 12 Djoko episodes fetched from the private HF dataset to
   Mac4 (2.98 GB) and shipped at the cap. One transient HF failure loading w2v-bert on the box (retried fine). Decode
   60 h -> 4.5 h kept; H and G trained 89 min each; evals and Djoko transcripts for H, G, E. Claim failed.
+- 18:05Z round 8 (PREREG-r8.md): partial slide-line harvest. window_spot.py searches every 5-word window (stride 2) of
+  every 4+-word slide line over all 532 lessons (1.22M windows) on Mac4 CPU; build_r8.py merges hits into phrases;
+  orchestrate_r8.sh then applies the go rule (>= 6 h), rents an A100, aligns the phrases through round 5 E, trains arm
+  I, scores I and E, pulls results, destroys the box. Self-training is closed; this is new real-label data.
+- 19:49Z round 8 harvest + build done on Mac4: chosen decoy rate 0.2% (est. false 3.5%), 66,958 window hits ->
+  13,412 phrases, 14.24 h (13.29 h train, 0.95 h / 865 held out), 313 lessons, 103,805 words: GO (5x round 5's 2.9 h).
+  First rented box (A100 SXM4 57703676) never started (OCI shim error); the driver's dependency check logged "ok"
+  without verifying, so it sat idle ~90 min. Destroyed; driver now verifies ssh, deps and chain start, and retries
+  other offers. Restarted 19:50Z on A100 PCIE 57714483 (Japan, $0.34/h).
+- 23:25-23:48Z round 9 setup. Mac4's own GPU (MPS) benchmarked at ~16x real time for the round-8 model (23-min lesson in
+  105 s), ~21 h for all 532 lessons, so emissions stay on the rented box; Mac5 unreachable (TB5 10.0.5.2 and Tailscale).
+  To cut the capped Wi-Fi upload, Mac4 re-encodes all 532 lessons to 16 kHz mono Opus 32 kbps (15 GB -> ~4.3 GB,
+  PREREG-r9 amendment). Two self-inflicted stalls: `ls` output (rtk rewrites it with arrows/sizes) broke an xargs list,
+  and a `while pgrep -f "upload_all.py plan_m.json"` wait loop matched its own command line and never ended (~10 min
+  lost). Rules: build file lists in Python, never from `ls`; never pgrep for a string that appears in the waiting
+  command itself (use a bracketed pattern or a PID). Driver started 23:48Z, A100 PCIE 57737918 (Japan, $0.34/h).
+- 01:32Z round 9 attempt 1 failed at its first step: the box image had no ffmpeg (round 9's driver dropped the install
+  line earlier drivers had), and the driver destroyed the box on failure, throwing away ~1.5 h of staging. Fixed: the
+  driver installs and checks ffmpeg before staging, and on a chain failure KEEPS the box for repair. Relaunched 01:36Z.
+
+## 2026-10-26 06:25Z: Djoko context check 1 (PREREG-djoko-ctx.md), Mac4 only
+- Question: does knowing the speaker (ECAPA clusters per episode) make the pitch test of tone marks informative? Adds a
+  positive control (865 round-8 held-out phrases, written marks), a within-segment permutation null, a position baseline,
+  and episode-cluster bootstrap CIs. Normalization chosen on Baba's control only.
+- transcribe.py: `--device` (MPS runs fp32: the context GRU rejects fp16 autocast), `--metrics 2` saves vowel spans and
+  marks, `.flac` input. Scorer: djoko_ctx.py. Work dir: djoko-ctx/.
+- Smoke on one 2-min episode (65 vowels) before the full run: pipeline works; N1's permutation null 0.59, not 0.50.
+- Round 9 in parallel on Vast 57748861: emissions 532/532 EMIT_DONE; window search running (1.22M windows).
+- 07:20Z Djoko context check 1 done → RESULTS-djoko-ctx.md. V1 PASS (written marks excess 0.108), V2 PASS (Djoko 0.136
+  vs Baba 0.121), V3 UNVALIDATED (ECAPA clustering collapsed to 1 cluster/episode). Key: I's marks beat the written
+  marks on the pitch score (0.131 vs 0.108), so pitch agreement can't measure tone accuracy; retired except as a
+  collapse detector. Fixed before the final read: the missing Baba lesson lPTLJBmgjZA (broken symlink → audio-v2).
+- 09:17Z Round 9 done, box 57748861 destroyed → RESULTS-r9.md: **FAIL** (J vs I: round-8 phrases +0.0, words −1.9,
+  letters +0.013/+0.015). Diagnosis: N'Ko-head search links a window's words across pauses (clips 3.5 letters/s vs 6.7;
+  single windows 0.61 vs 0.30 s/word; frame rate verified 40 ms). I stays the reference.
+- 09:20Z GCS upload of round 9 + Djoko ctx1 (plan_n.json → manifest-entries-20261026-r9.json), background.
+- 09:25Z Round 9b (PREREG-r9b.md): build_r9b.py re-cuts phrases9 at gaps > 0.44 s / vowels > 0.80 s. 2,711 pieces,
+  2.09 h train (go ≥ 2.0), held-out 8.2 letters/s (gate ≥ 5.7), I's CER on held-out 0.153 (gate ≤ 0.29; was 0.511).
+  train_tone.py knows round p9b. orchestrate_r9b.sh / run_r9b.sh: Vast A100 PCIE 57792768 ($0.34/h), align → J2 → eval.
