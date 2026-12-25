@@ -47,6 +47,7 @@ restates them for language, so this series stands on its own:
 | [0013](NIP-0013.md) | Witnesses and authority | Active |
 | [0014](NIP-0014.md) | The lexicon and the right to name | Active |
 | [0015](NIP-0015.md) | The representation question: N'Ko against Latin | Active (protocol; runs in R2) |
+| [0016](NIP-0016.md) | Platonic good-view representation, factorized acoustic world modeling, and orthogonal alignment | Draft |
 
 ## Process
 

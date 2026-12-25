@@ -131,6 +131,11 @@ first place the 85% sentence number meets reality (explanatory speech, not read 
 outside the model: (a) other N'Ko teachers' slide lessons run through the same slide-to-speech pipeline; (b) a small
 toned Djoko test set from a fluent reader (human annotation, Mohamed's call). E stays the reference model.
 
+### Round 8 (started 2026-10-25 18:05Z): partial slide-line harvest (PREREG-r8.md)
+The next real-label source inside existing data: every 5-word window of every slide line, decoy-calibrated, merged into
+phrases. One-lesson smoke: 724 window hits at 4.3% est. false vs 170 whole-line hits there in round 5. Go if >= 6 h of
+phrases; then arm I = round 5 E's recipe on words + all phrases, judged on the round-5 phrase set and a new held-out set.
+
 ### Parked
 - Faster recipe (bigger batches / no checkpointing): needs >93 GB or activation offload; worth ~2x on an H200.
 - Recovering the 23% of word hits dropped for an unvoiced vowel: done in round 4, no gain; closed.

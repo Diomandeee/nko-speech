@@ -72,7 +72,7 @@ def units_of(rows, rng, max_sec=8.0):
     """Word clips: 3-8 time-ordered clips of one lesson joined with pauses. A phrase (round p5) is its own unit."""
     by = {}; out = []
     for r in rows:
-        if r.get('round') in ('p5', 'p6'): out.append([r])
+        if r.get('round') in ('p5', 'p6', 'p8', 'p9', 'p9b'): out.append([r])
         else: by.setdefault(r['lesson'], []).append(r)
     for rs in by.values():
         rs = sorted(rs, key=lambda r: r['lesson_s']); i = 0
@@ -429,7 +429,8 @@ def cmd_eval(a):
         return ' '.join(out)
 
     sets = {}
-    for r in held: sets.setdefault('phrases' if r.get('round') == 'p5' else 'words', []).append(r)
+    SETNAME = {'p5': 'phrases', 'p8': 'phrases8', 'p9': 'phrases9', 'p9b': 'phrases9b'}
+    for r in held: sets.setdefault(SETNAME.get(r.get('round'), 'words'), []).append(r)
     res = {'ckpt': a.ckpt, 'arm': ck.get('arm'), 'step': ck.get('step'), 'split': a.split, 'lm': a.lm, 'alpha': a.alpha, 'beta': a.beta, 'sets': {}}; hyps = []; dump = {}
     for sname, rows in sets.items():
         sys_items = {'classifier': [], 'ctc_marks': [], 'tagger': [], 'oracle_spans': [], 'lm_classifier': [], 'lm_marks': [], 'lm_tagger': []}; cont = {'classifier': [], 'ctc_marks': [], 'lm_classifier': [], 'lm_marks': []}
