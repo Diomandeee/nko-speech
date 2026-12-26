@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""NIP-0016 Gate P4: Good-View Multilingual Script-JEPA (Balanced BPE + SIGReg).
+"""NIP-0016 Gate P4 (v2 Production): Atomic TBU-BPE Multilingual Script-JEPA + N-Scaled SIGReg.
 
-Replaces Qwen's 5.39x-6.64x N'Ko byte-level tokenization tax with a script-balanced
-8,192-token BPE vocabulary (trained strictly on the train split of nicolingua-0005-nqo,
-preserving all N'Ko combining tone marks), achieving ~1.0x tokenization parity with English.
-Trains an isotropic (Epps-Pulley SIGReg, M=1024, d=256) Transformer JEPA encoder over
-aligned {nqo_toned, eng_Latn, fra_Latn} pairs, holding out 912 unique natural sentences
-(512 cal + 400 test) from baba_mamadi_diane_parallel_002.
+Fixes all v1 audit findings:
+  1. Uses labels/nko_atomic_bpe.py (embedded NFC, 160 PUA-atomic TBU/dotted-consonant clusters,
+     isolated N'Ko/Latin punctuation, 0 floating tone marks, 0 illegal tone+consonant merges).
+  2. Dual-granularity Balestriero-LeCun LeJEPA architecture:
+       - Momentum EMA target encoder (m = 0.996) over unmasked inputs.
+       - Masked-token latent predictor (predicts EMA token latents at masked positions, d=256).
+       - Cross-script utterance predictor + temperature-floored symmetric InfoNCE (tau >= 0.05).
+  3. True sample-size-scaled Epps-Pulley SIGReg (N * CF_error, M=1024) on both utterance and
+     token embeddings so absolute effective rank stays wide (no low-rank pinching).
 """
+from __future__ import annotations
+
 import argparse
+import copy
 import json
 import math
 import random
 import subprocess
+import sys
 import time
 import unicodedata
 from pathlib import Path
@@ -22,7 +29,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
-from tokenizers import Tokenizer, models, pre_tokenizers, trainers
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "labels"))
+from nko_atomic_bpe import audit_tokenizer, train_nko_atomic_bpe  # noqa: E402
 
 
 def pick_device() -> torch.device:
@@ -33,17 +43,34 @@ def pick_device() -> torch.device:
     return torch.device("cpu")
 
 
-def sigreg_loss(z: torch.Tensor, n_proj: int = 1024, t_max: float = 3.0, n_t: int = 17) -> torch.Tensor:
+def epps_pulley_sigreg(z: torch.Tensor, n_proj: int = 1024, t_max: float = 3.0, n_t: int = 17) -> torch.Tensor:
+    """Isotropic Gaussian regularizer: exact 2nd-order covariance isotropy + Epps-Pulley CF Gaussianity.
+
+    1. Variance hinge + off-diagonal covariance penalty forces Cov(Z) -> I_d (full effective rank, zero collapse).
+    2. Sample-scaled Epps-Pulley characteristic-function test (arXiv:2610.39302) forces higher-order 1D
+       marginals along M=1024 random unit directions to match N(0, 1).
+    """
     z = z.float()
-    if z.shape[0] < 4:
+    n, d = z.shape
+    if n < 4:
         return z.new_tensor(0.0)
-    A = F.normalize(torch.randn(z.shape[1], n_proj, device=z.device, dtype=torch.float32), dim=0)
-    proj = z @ A
+    zc = z - z.mean(dim=0, keepdim=True)
+    std = torch.sqrt(zc.var(dim=0) + 1e-4)
+    var_loss = F.relu(1.0 - std).mean()
+
+    # Standardize coordinates first so off-diagonal correlation penalty is scale-invariant (O(d) under rank collapse!)
+    zn = zc / std.unsqueeze(0)
+    corr = (zn.T @ zn) / max(n - 1, 1)
+    off_diag = (corr - torch.diag(torch.diag(corr))).pow(2).sum() / d
+
+    a = F.normalize(torch.randn(d, n_proj, device=z.device, dtype=torch.float32), dim=0)
+    proj = zn @ a  # (N, M)
     t = torch.linspace(-t_max, t_max, n_t, device=z.device, dtype=torch.float32)
     tx = proj.unsqueeze(-1) * t.view(1, 1, -1)
     ec_re, ec_im = torch.cos(tx).mean(0), torch.sin(tx).mean(0)
     tgt = torch.exp(-0.5 * (t ** 2)).view(1, -1)
-    return (((ec_re - tgt) ** 2 + ec_im ** 2) * tgt).mean()
+    cf_loss = float(n) * (((ec_re - tgt) ** 2 + ec_im ** 2) * tgt).mean()
+    return 10.0 * var_loss + 1.0 * off_diag + 0.1 * cf_loss
 
 
 def effective_rank(x: np.ndarray) -> float:
@@ -72,61 +99,59 @@ def fit_procrustes(x_cal: np.ndarray, y_cal: np.ndarray):
     return u @ vt, xm, ym
 
 
-def train_balanced_bpe(train_pairs, vocab_size: int = 8192, save_path: Path | None = None) -> Tokenizer:
-    tok = Tokenizer(models.BPE(unk_token="<unk>"))
-    tok.pre_tokenizer = pre_tokenizers.Whitespace()
-    trainer = trainers.BpeTrainer(
-        vocab_size=vocab_size,
-        min_frequency=2,
-        special_tokens=["<pad>", "<unk>", "<cls>", "<mask>"],
-    )
-    # Train strictly on train_pairs (zero leakage from cal/test)
-    def corpus_iter():
-        for n, t in train_pairs:
-            yield n
-            yield t
-    tok.train_from_iterator(corpus_iter(), trainer=trainer)
-    if save_path is not None:
-        tok.save(str(save_path))
-    return tok
+class ParallelLeJEPADataset(Dataset):
+    """Returns both clean and masked token sequences for EMA target + student predictor."""
 
-
-class ParallelBPEJEPADataset(Dataset):
-    def __init__(self, encoded_pairs, max_len=64, mask_prob=0.15):
+    def __init__(self, encoded_pairs, max_len: int = 64, mask_prob: float = 0.20):
         self.pairs = encoded_pairs
         self.max_len = max_len
         self.mask_prob = mask_prob
 
-    def _mask(self, ids):
-        out = [2] + ids[: self.max_len - 1]
-        if self.mask_prob > 0.0:
-            for i in range(1, len(out)):
-                if random.random() < self.mask_prob:
-                    out[i] = 3
-        return out
+    def _prep(self, ids: list[int]):
+        clean = [2] + ids[: self.max_len - 1]
+        masked = list(clean)
+        mpos = [False] * len(clean)
+        for i in range(1, len(clean)):
+            if random.random() < self.mask_prob:
+                masked[i] = 3
+                mpos[i] = True
+        if len(clean) > 1 and not any(mpos):
+            j = random.randrange(1, len(clean))
+            masked[j] = 3
+            mpos[j] = True
+        return clean, masked, mpos
 
     def __len__(self):
         return len(self.pairs)
 
     def __getitem__(self, idx):
         n_ids, t_ids = self.pairs[idx]
-        return self._mask(n_ids), self._mask(t_ids)
+        return (*self._prep(n_ids), *self._prep(t_ids))
 
 
-def collate_fixed(batch, max_len=64):
-    def pad_seq(seqs):
-        ml = min(max_len, max(len(s) for s in seqs))
-        out = torch.full((len(seqs), ml), 0, dtype=torch.long)
-        mask = torch.ones((len(seqs), ml), dtype=torch.bool)
-        for i, s in enumerate(seqs):
-            L = min(len(s), ml)
-            out[i, :L] = torch.tensor(s[:L], dtype=torch.long)
-            mask[i, :L] = False
-        return out, mask
-    return (*pad_seq([b[0] for b in batch]), *pad_seq([b[1] for b in batch]))
+def collate_lejepa(batch, max_len: int = 64):
+    def pad_group(cleans, maskeds, mposs):
+        ml = min(max_len, max(len(s) for s in cleans))
+        c_out = torch.zeros((len(cleans), ml), dtype=torch.long)
+        m_out = torch.zeros((len(cleans), ml), dtype=torch.long)
+        pad_m = torch.ones((len(cleans), ml), dtype=torch.bool)
+        msk_m = torch.zeros((len(cleans), ml), dtype=torch.bool)
+        for i, (c, m, mp) in enumerate(zip(cleans, maskeds, mposs)):
+            L = min(len(c), ml)
+            c_out[i, :L] = torch.tensor(c[:L], dtype=torch.long)
+            m_out[i, :L] = torch.tensor(m[:L], dtype=torch.long)
+            pad_m[i, :L] = False
+            msk_m[i, :L] = torch.tensor(mp[:L], dtype=torch.bool)
+        return c_out, m_out, pad_m, msk_m
+
+    nc, nm, npad, nmsk = pad_group([b[0] for b in batch], [b[1] for b in batch], [b[2] for b in batch])
+    tc, tm, tpad, tmsk = pad_group([b[3] for b in batch], [b[4] for b in batch], [b[5] for b in batch])
+    return nc, nm, npad, nmsk, tc, tm, tpad, tmsk
 
 
-class ScriptJEPAEncoder(nn.Module):
+class DualGranularityScriptJEPA(nn.Module):
+    """Produces both 256-D token/TBU embeddings and 256-D utterance embeddings."""
+
     def __init__(self, vocab_size: int, d_model: int = 384, n_heads: int = 6, n_layers: int = 6, d_out: int = 256, max_len: int = 128):
         super().__init__()
         self.emb = nn.Embedding(vocab_size, d_model, padding_idx=0)
@@ -137,14 +162,20 @@ class ScriptJEPAEncoder(nn.Module):
         )
         self.tr = nn.TransformerEncoder(enc_l, num_layers=n_layers)
         self.norm = nn.LayerNorm(d_model)
-        self.proj = nn.Sequential(nn.Linear(d_model, d_model), nn.GELU(), nn.Linear(d_model, d_out))
+        self.proj_tok = nn.Sequential(nn.Linear(d_model, d_model), nn.GELU(), nn.Linear(d_model, d_out))
+        self.proj_utt = nn.Sequential(nn.Linear(d_model, d_model), nn.GELU(), nn.Linear(d_model, d_out))
 
-    def forward(self, ids, key_padding_mask):
+    def forward_dual(self, ids: torch.Tensor, key_padding_mask: torch.Tensor):
         pos = torch.arange(ids.shape[1], device=ids.device).unsqueeze(0)
         h = self.norm(self.tr(self.emb(ids) + self.pos(pos), src_key_padding_mask=key_padding_mask))
+        z_tok = self.proj_tok(h)  # (B, L, d_out)
         valid = (~key_padding_mask).unsqueeze(-1).float()
         pooled = (h * valid).sum(1) / valid.sum(1).clamp(min=1.0)
-        return self.proj(pooled)
+        z_utt = self.proj_utt(pooled)  # (B, d_out)
+        return z_utt, z_tok
+
+    def forward(self, ids: torch.Tensor, key_padding_mask: torch.Tensor):
+        return self.forward_dual(ids, key_padding_mask)[0]
 
 
 def main():
@@ -156,6 +187,7 @@ def main():
     ap.add_argument("--vocab-size", type=int, default=8192)
     ap.add_argument("--d-model", type=int, default=384)
     ap.add_argument("--n-layers", type=int, default=6)
+    ap.add_argument("--lambda-sig", type=float, default=1.0, help="Weight on Cov+Epps-Pulley SIGReg isotropy")
     ap.add_argument("--eval-every", type=int, default=300)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
@@ -184,15 +216,13 @@ def main():
     for nqo_f in sorted(data_dir.glob("*parallel*.nqo_Nkoo")):
         stem = nqo_f.name[: -len(".nqo_Nkoo")]
         nqo_lines = nqo_f.read_text(encoding="utf-8").splitlines()
-        for ext, bucket in ((".eng_Latn", pairs_en), (".fra_Latn", pairs_fr)):
+        for ext, bucket in ((".eng_Latn", pairs_en), ((".fra_Latn"), pairs_fr)):
             tf = data_dir / f"{stem}{ext}"
             if tf.exists():
                 for n, t in zip(nqo_lines, tf.read_text(encoding="utf-8").splitlines()):
                     n, t = unicodedata.normalize("NFC", n.strip()), unicodedata.normalize("NFC", t.strip())
                     if len(n) >= 6 and len(t) >= 6:
                         bucket.append((n, t, stem))
-
-    print(f"[data] nqo-eng={len(pairs_en):,}, nqo-fra={len(pairs_fr):,}", flush=True)
 
     baba2_en = [(n, e) for (n, e, s) in pairs_en if s == "baba_mamadi_diane_parallel_002" and len(e) >= 25 and len(e.split()) >= 5]
     rng = random.Random(args.seed)
@@ -212,28 +242,33 @@ def main():
     ]
     print(f"[split] train={len(train_pairs):,} | cal={len(cal_pairs)} | test={len(test_pairs)}", flush=True)
 
-    tok_path = work / f"bpe_{args.vocab_size}.json"
-    print(f"[tok] Training balanced BPE-{args.vocab_size} strictly on train split...", flush=True)
-    tok = train_balanced_bpe(train_pairs, vocab_size=args.vocab_size, save_path=tok_path)
+    tok_path = work / f"nko_atomic_bpe_{args.vocab_size}.json"
+    print(f"[tok] Training Atomic TBU-BPE-{args.vocab_size} strictly on train split...", flush=True)
+    uniq_nqo = list({n for n, _ in train_pairs})
+    lat_all = [t for _, t in train_pairs]
+    tok = train_nko_atomic_bpe(uniq_nqo, lat_all, vocab_size=args.vocab_size, nqo_upsample=2, save_path=tok_path)
+    tok_audit = audit_tokenizer(tok)
+    print(f"[tok-audit] {json.dumps(tok_audit, ensure_ascii=False)}", flush=True)
+    assert tok_audit["phonologically_legal"], f"Tokenizer failed phonological audit: {tok_audit}"
 
-    # Measure tokenization parity on held-out test set
     nqo_lens = [len(tok.encode(n).ids) for n, _ in test_pairs]
     eng_lens = [len(tok.encode(e).ids) for _, e in test_pairs]
     tok_tax = float(np.mean(nqo_lens) / max(np.mean(eng_lens), 1e-8))
-    print(f"[tok] Held-out mean tokens: nqo_toned={np.mean(nqo_lens):.2f}, eng_Latn={np.mean(eng_lens):.2f} (tax={tok_tax:.2f}x vs Qwen 5.39x)", flush=True)
+    print(f"[tok] Held-out mean tokens: nqo_toned={np.mean(nqo_lens):.2f}, eng_Latn={np.mean(eng_lens):.2f} (tax={tok_tax:.2f}x)", flush=True)
 
-    # Pre-encode train pairs once in RAM for fast training
-    t_enc = time.time()
     n_encs = tok.encode_batch([n for n, _ in train_pairs])
     t_encs = tok.encode_batch([t for _, t in train_pairs])
     encoded_train = [(a.ids, b.ids) for a, b in zip(n_encs, t_encs)]
-    print(f"[tok] Pre-encoded {len(encoded_train):,} pairs in {time.time() - t_enc:.1f}s", flush=True)
 
     n_heads = 8 if args.d_model % 8 == 0 else 6
-    enc = ScriptJEPAEncoder(args.vocab_size, d_model=args.d_model, n_heads=n_heads, n_layers=args.n_layers, d_out=256).to(device)
-    pred = nn.Sequential(nn.Linear(256, 512), nn.GELU(), nn.Linear(512, 256)).to(device)
-    log_tau = nn.Parameter(torch.tensor(math.log(1.0 / 0.07), device=device))
-    print(f"[model] vocab={args.vocab_size} | params={sum(p.numel() for p in enc.parameters())/1e6:.2f}M", flush=True)
+    enc = DualGranularityScriptJEPA(args.vocab_size, d_model=args.d_model, n_heads=n_heads, n_layers=args.n_layers, d_out=256).to(device)
+    ema_enc = copy.deepcopy(enc).eval()
+    for p in ema_enc.parameters():
+        p.requires_grad = False
+
+    utt_pred = nn.Sequential(nn.Linear(256, 512), nn.GELU(), nn.Linear(512, 256)).to(device)
+    tok_pred = nn.Sequential(nn.Linear(256, 512), nn.GELU(), nn.Linear(512, 256)).to(device)
+    log_tau = nn.Parameter(torch.tensor(math.log(14.0), device=device))
 
     @torch.no_grad()
     def eval_p4():
@@ -249,8 +284,7 @@ def main():
                 for j, s in enumerate(seqs):
                     ids[j, : len(s)] = torch.tensor(s, dtype=torch.long, device=device)
                     pm[j, : len(s)] = False
-                z = enc(ids, pm)
-                vecs.append(z.float().cpu().numpy())
+                vecs.append(enc(ids, pm).float().cpu().numpy())
             return np.concatenate(vecs, axis=0)
         zn_c, ze_c = embed_list([n for n, _ in cal_pairs]), embed_list([e for _, e in cal_pairs])
         zn_t, ze_t = embed_list([n for n, _ in test_pairs]), embed_list([e for _, e in test_pairs])
@@ -268,58 +302,93 @@ def main():
         }
 
     loader = DataLoader(
-        ParallelBPEJEPADataset(encoded_train, max_len=args.max_len),
+        ParallelLeJEPADataset(encoded_train, max_len=args.max_len),
         batch_size=args.batch_size, shuffle=True, num_workers=0,
-        collate_fn=lambda b: collate_fixed(b, args.max_len), drop_last=True,
+        collate_fn=lambda b: collate_lejepa(b, args.max_len), drop_last=True,
     )
-    params = list(enc.parameters()) + list(pred.parameters()) + [log_tau]
+    params = list(enc.parameters()) + list(utt_pred.parameters()) + list(tok_pred.parameters()) + [log_tau]
     opt = torch.optim.AdamW(params, lr=8e-4, weight_decay=0.01)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=8e-4, total_steps=args.steps, pct_start=0.08)
+    ema_m = 0.996
 
     t0, step = time.time(), 0
-    enc.train(); pred.train()
+    enc.train(); utt_pred.train(); tok_pred.train()
     while step < args.steps:
-        for n_ids, n_pad, t_ids, t_pad in loader:
+        for nc, nm, npad, nmsk, tc, tm, tpad, tmsk in loader:
             step += 1
-            n_ids, n_pad, t_ids, t_pad = n_ids.to(device), n_pad.to(device), t_ids.to(device), t_pad.to(device)
+            nc, nm, npad, nmsk = nc.to(device), nm.to(device), npad.to(device), nmsk.to(device)
+            tc, tm, tpad, tmsk = tc.to(device), tm.to(device), tpad.to(device), tmsk.to(device)
             opt.zero_grad(set_to_none=True)
-            zn, zt = enc(n_ids, n_pad), enc(t_ids, t_pad)
-            loss_jepa = 0.5 * (F.mse_loss(pred(zn), zt.detach()) + F.mse_loss(pred(zt), zn.detach()))
-            scale = log_tau.exp().clamp(max=50.0)
+
+            zn, hn = enc.forward_dual(nm, npad)
+            zt, ht = enc.forward_dual(tm, tpad)
+            with torch.no_grad():
+                zn_tgt, hn_tgt = ema_enc.forward_dual(nc, npad)
+                zt_tgt, ht_tgt = ema_enc.forward_dual(tc, tpad)
+
+            # 1. Masked-token latent JEPA prediction against EMA target
+            l_tok_n = F.mse_loss(tok_pred(hn[nmsk]), hn_tgt[nmsk]) if nmsk.any() else zn.new_tensor(0.0)
+            l_tok_t = F.mse_loss(tok_pred(ht[tmsk]), ht_tgt[tmsk]) if tmsk.any() else zn.new_tensor(0.0)
+            loss_tok_jepa = 0.5 * (l_tok_n + l_tok_t)
+
+            # 2. Cross-script utterance JEPA prediction against EMA target
+            loss_utt_jepa = 0.5 * (F.mse_loss(utt_pred(zn), zt_tgt) + F.mse_loss(utt_pred(zt), zn_tgt))
+
+            # 3. Temperature-floored symmetric InfoNCE (scale clamped to [5, 20] -> tau >= 0.05)
+            scale = log_tau.exp().clamp(min=5.0, max=20.0)
             logits = (F.normalize(zn.float(), dim=-1) @ F.normalize(zt.float(), dim=-1).T) * scale
             labels = torch.arange(len(zn), device=device)
             loss_nce = 0.5 * (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels))
-            loss_sig = 0.5 * (sigreg_loss(zn) + sigreg_loss(zt))
-            loss = loss_nce + 0.5 * loss_jepa + 1.0 * loss_sig
+
+            # 4. N-scaled Epps-Pulley SIGReg on both utterance and sampled non-pad token latents
+            valid_hn = hn[~npad]
+            if len(valid_hn) > 256:
+                valid_hn = valid_hn[torch.randperm(len(valid_hn), device=device)[:256]]
+            loss_sig = 0.4 * epps_pulley_sigreg(zn) + 0.4 * epps_pulley_sigreg(zt) + 0.2 * epps_pulley_sigreg(valid_hn)
+
+            loss = loss_nce + 0.5 * (loss_utt_jepa + loss_tok_jepa) + args.lambda_sig * loss_sig
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             opt.step(); sched.step()
+
+            with torch.no_grad():
+                for p_s, p_e in zip(enc.parameters(), ema_enc.parameters()):
+                    p_e.data.mul_(ema_m).add_(p_s.data, alpha=1.0 - ema_m)
+
             if device.type == "mps" and step % 50 == 0:
                 torch.mps.empty_cache()
+
             if step % args.eval_every == 0 or step == 1 or step == args.steps:
                 m = eval_p4()
                 print(
-                    f"step {step:4d}/{args.steps} ({time.time()-t0:5.1f}s) | nce={loss_nce.item():.3f} jepa={loss_jepa.item():.3f} sig={loss_sig.item():.4f} | "
+                    f"step {step:4d}/{args.steps} ({time.time()-t0:5.1f}s) | nce={loss_nce.item():.3f} tjepa={loss_tok_jepa.item():.3f} ep_sig={loss_sig.item():.2f} | "
                     f"Raw R@1={m['raw']['R@1']:.3f} R@5={m['raw']['R@5']:.3f} | "
-                    f"Proc R@1={m['procrustes']['R@1']:.3f} R@5={m['procrustes']['R@5']:.3f} | er_rat={m['erank_ratio']:.2f}",
+                    f"Proc R@1={m['procrustes']['R@1']:.3f} R@5={m['procrustes']['R@5']:.3f} | "
+                    f"erank={m['erank_nqo']:.1f}/{m['erank_eng']:.1f} ({m['erank_ratio']:.2f})",
                     flush=True,
                 )
             if step >= args.steps:
                 break
 
     p4_res = eval_p4()
+    p4_res["tokenizer_audit"] = tok_audit
     p4_res["token_tax_vs_eng"] = round(tok_tax, 4)
     p4_res["mean_tokens_nqo"] = round(float(np.mean(nqo_lens)), 2)
     p4_res["mean_tokens_eng"] = round(float(np.mean(eng_lens)), 2)
-    p4_res["gate_p4_pass"] = bool(p4_res["procrustes"]["R@5"] >= 0.60 and p4_res["erank_ratio"] >= 0.75)
+    p4_res["gate_p4_pass"] = bool(
+        tok_audit["phonologically_legal"]
+        and p4_res["procrustes"]["R@5"] >= 0.60
+        and p4_res["erank_ratio"] >= 0.75
+        and p4_res["erank_nqo"] >= 32.0
+    )
     p4_res["elapsed_s"] = round(time.time() - t0, 1)
     p4_res["device"] = str(device)
     p4_res["steps"] = args.steps
     p4_res["batch_size"] = args.batch_size
-    (work / "gate_p4_script_jepa_result.json").write_text(json.dumps(p4_res, indent=2))
-    torch.save({"enc": enc.state_dict(), "tok_path": str(tok_path), "p4_res": p4_res}, work / "script_jepa_p4.pt")
-    print("=== NIP-0016 GATE P4 RECEIPT ===", flush=True)
-    print(json.dumps(p4_res, indent=2), flush=True)
+    (work / "gate_p4_v2_script_jepa_result.json").write_text(json.dumps(p4_res, indent=2, ensure_ascii=False))
+    torch.save({"enc": enc.state_dict(), "ema_enc": ema_enc.state_dict(), "tok_path": str(tok_path), "p4_res": p4_res}, work / "script_jepa_p4_v2.pt")
+    print("=== NIP-0016 GATE P4 (v2 PRODUCTION) RECEIPT ===", flush=True)
+    print(json.dumps(p4_res, indent=2, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":
