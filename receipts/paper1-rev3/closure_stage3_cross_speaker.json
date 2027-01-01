@@ -1,0 +1,27 @@
+{
+  "source": "RobotsMali/bam-asr-early",
+  "arm_I_frozen": {
+    "n_clips": 120,
+    "n_words": 887,
+    "lexicon_rate": 0.6967,
+    "mean_tone_conf": 0.7617,
+    "low_conf_share": 0.2269,
+    "e2_hl_n": 66,
+    "e2_hl_semitones": -0.941,
+    "e2_lh_n": 59,
+    "e2_lh_semitones": 0.44,
+    "e2_net_contrast_st": 1.382
+  },
+  "pawm_v22_seed1_step500": {
+    "n_clips": 120,
+    "n_words": 904,
+    "lexicon_rate": 0.7246,
+    "mean_tone_conf": 0.785,
+    "low_conf_share": 0.1841,
+    "e2_hl_n": 124,
+    "e2_hl_semitones": -1.131,
+    "e2_lh_n": 131,
+    "e2_lh_semitones": 0.602,
+    "e2_net_contrast_st": 1.733
+  }
+}

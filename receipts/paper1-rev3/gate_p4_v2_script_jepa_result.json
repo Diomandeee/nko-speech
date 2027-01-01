@@ -1,0 +1,32 @@
+{
+  "raw": {
+    "R@1": 0.5475,
+    "R@5": 0.84,
+    "R@10": 0.915
+  },
+  "procrustes": {
+    "R@1": 0.5225,
+    "R@5": 0.845,
+    "R@10": 0.905
+  },
+  "erank_nqo": 27.76,
+  "erank_eng": 30.71,
+  "erank_ratio": 0.9039,
+  "tokenizer_audit": {
+    "vocab_size": 8192,
+    "nko_tokens": 3930,
+    "nko_share": 0.4797,
+    "lone_tone_tokens": [],
+    "illegal_leading_tone_tokens": [],
+    "illegal_consonant_tone_tokens": [],
+    "phonologically_legal": true
+  },
+  "token_tax_vs_eng": 0.9762,
+  "mean_tokens_nqo": 35.44,
+  "mean_tokens_eng": 36.3,
+  "gate_p4_pass": true,
+  "elapsed_s": 3237.2,
+  "device": "mps",
+  "steps": 3000,
+  "batch_size": 128
+}

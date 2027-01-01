@@ -1,0 +1,47 @@
+{
+  "ckpt_sha256": "bcc531d596fa8579935d0f55d5d7f81bb49b98b9654a4494ccdb3a7c52bbbb07",
+  "phrases8_tar_sha256": "090614d40ab9f2fa1c2fe1ed410477ab85e9c6ca8c1429a221d3d4153074a38e",
+  "r8_windows_tar_sha256": "9ba3d02de619b7786d2a0f46c290339e450a0c5bc9a14f60b1249c367ccc0960",
+  "r8_eval_docs_tar_sha256": "63eeecadf33c8217a71a4b602abe602ee6166ac40d35696a5585bafb787b1f83",
+  "n_cal_phrases": 2500,
+  "n_eval_phrases": 865,
+  "n_eval_uniq_phrases": 837,
+  "n_cal_paired_tbus": 26663,
+  "n_eval_paired_tbus": 9234,
+  "arm_I_frozen_baseline": {
+    "all_written_tbu_acc": 0.7676,
+    "marked_tbu_acc": 0.7853,
+    "audio_tbu_erank": 39.02
+  },
+  "R_tone_O64_tbu_alignment": {
+    "heldout_tbu_cosine": 0.149,
+    "script_jepa_tbu_erank": 183.49,
+    "O64_probe_all_acc": 0.7714,
+    "O64_probe_marked_acc": 0.8605,
+    "fused_alpha": 1.0,
+    "fused_all_acc": 0.7745,
+    "fused_marked_acc": 0.831
+  },
+  "R_utt_utterance_alignment": {
+    "O(64)": {
+      "heldout_cosine": 0.2209,
+      "audio_to_text_R@1": 0.0108,
+      "audio_to_text_R@5": 0.0514,
+      "audio_to_text_R@10": 0.0908
+    },
+    "O(128)": {
+      "heldout_cosine": 0.2006,
+      "audio_to_text_R@1": 0.0108,
+      "audio_to_text_R@5": 0.0657,
+      "audio_to_text_R@10": 0.1016
+    },
+    "O(256)": {
+      "heldout_cosine": 0.1885,
+      "audio_to_text_R@1": 0.0191,
+      "audio_to_text_R@5": 0.0669,
+      "audio_to_text_R@10": 0.1111
+    }
+  },
+  "gate_p3_no_regression": true,
+  "elapsed_s": 224.7
+}

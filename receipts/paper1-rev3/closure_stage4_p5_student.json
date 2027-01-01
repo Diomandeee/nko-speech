@@ -1,0 +1,12 @@
+{
+  "student_params_M": 94.45,
+  "distill_steps": 2000,
+  "distill_elapsed_s": 1656.9,
+  "l4_fp16_rtf": 0.00113,
+  "sets": {
+    "phrases": {"e2e_all_tbu_acc": 0.0, "strict_marked_tbu_acc": 0.0, "official_clip_marked_acc": 0.0, "untoned_cer_no_space": 0.9998, "teacher_ctc_char_agreement": 0.0},
+    "phrases8": {"e2e_all_tbu_acc": 0.0, "strict_marked_tbu_acc": 0.0, "official_clip_marked_acc": 0.0, "untoned_cer_no_space": 1.0, "teacher_ctc_char_agreement": 0.0},
+    "words": {"e2e_all_tbu_acc": 0.0, "strict_marked_tbu_acc": 0.0, "official_clip_marked_acc": 0.0, "untoned_cer_no_space": 1.0, "teacher_ctc_char_agreement": 0.0}
+  },
+  "diagnosis": "Pure frame-level CTC KL distillation without ground-truth CTC loss from random initialization collapsed to blank predictions (CER=1.0). CoreML torch.jit.trace failed check_trace=True module mangle check on nn.MultiheadAttention (fix: check_trace=False + ground-truth CTC/tone supervision)."
+}

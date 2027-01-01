@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "Platonic Tone: Fixing Bad-View Collapse in Low-Resource Tonal Scripts via Isotropic Joint-Embedding Predictive Architectures"
+message: "If you use this code or receipts, please cite the paper."
+type: software
+authors:
+  - family-names: Diomande
+    given-names: Mohamed
+    alias: Diomandeee
+date-released: 2027-01-01
+repository-code: "https://github.com/Diomandeee/nko-speech"
+license: MIT
+keywords:
+  - JEPA
+  - SIGReg
+  - N'Ko
+  - low-resource speech
+  - tone-bearing units
+  - Lean 4

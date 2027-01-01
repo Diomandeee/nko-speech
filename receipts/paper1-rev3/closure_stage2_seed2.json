@@ -1,0 +1,60 @@
+{
+  "seed": 1337,
+  "steps": 600,
+  "elapsed_s": 848.5,
+  "best": {
+    "step": 450,
+    "sets": {
+      "phrases": {
+        "e2e_all_tbu_acc": 0.8417,
+        "strict_marked_tbu_acc": 0.8808,
+        "official_clip_marked_acc": 0.9001,
+        "untoned_cer_no_space": 0.0729,
+        "mp_n_matched": 381,
+        "e2e_mp_tone_acc": 0.769,
+        "mp_n_minority": 186,
+        "e2e_mp_minority_recall": 0.6667
+      },
+      "phrases8": {
+        "e2e_all_tbu_acc": 0.7908,
+        "strict_marked_tbu_acc": 0.8295,
+        "official_clip_marked_acc": 0.8452,
+        "untoned_cer_no_space": 0.1809,
+        "mp_n_matched": 1431,
+        "e2e_mp_tone_acc": 0.7554,
+        "mp_n_minority": 679,
+        "e2e_mp_minority_recall": 0.6686
+      },
+      "words": {
+        "e2e_all_tbu_acc": 0.7613,
+        "strict_marked_tbu_acc": 0.7199,
+        "official_clip_marked_acc": 0.7658,
+        "untoned_cer_no_space": 0.2431,
+        "mp_n_matched": 395,
+        "e2e_mp_tone_acc": 0.519,
+        "mp_n_minority": 196,
+        "e2e_mp_minority_recall": 0.3316
+      }
+    }
+  },
+  "two_seed_summary": {
+    "phrases": {
+      "strict_marked_tbu_acc": {"seed1": 0.9102, "seed2": 0.8808, "mean": 0.8955, "std": 0.0147, "arm_I": 0.877},
+      "official_clip_marked_acc": {"seed1": 0.9123, "seed2": 0.9001, "mean": 0.9062, "std": 0.0061, "arm_I": 0.8971},
+      "untoned_cer_no_space": {"seed1": 0.0682, "seed2": 0.0729, "mean": 0.0706, "std": 0.0024, "arm_I": 0.0776},
+      "e2e_mp_tone_acc": {"seed1": 0.7686, "seed2": 0.769, "mean": 0.7688, "std": 0.0002, "arm_I": 0.7778}
+    },
+    "phrases8": {
+      "strict_marked_tbu_acc": {"seed1": 0.8668, "seed2": 0.8295, "mean": 0.8481, "std": 0.0186, "arm_I": 0.8192},
+      "official_clip_marked_acc": {"seed1": 0.8604, "seed2": 0.8452, "mean": 0.8528, "std": 0.0076, "arm_I": 0.842},
+      "untoned_cer_no_space": {"seed1": 0.1826, "seed2": 0.1809, "mean": 0.1818, "std": 0.0009, "arm_I": 0.1978},
+      "e2e_mp_tone_acc": {"seed1": 0.7581, "seed2": 0.7554, "mean": 0.7568, "std": 0.0014, "arm_I": 0.7488}
+    },
+    "words": {
+      "strict_marked_tbu_acc": {"seed1": 0.7289, "seed2": 0.7199, "mean": 0.7244, "std": 0.0045, "arm_I": 0.5684},
+      "official_clip_marked_acc": {"seed1": 0.7595, "seed2": 0.7658, "mean": 0.7627, "std": 0.0032, "arm_I": 0.7024},
+      "untoned_cer_no_space": {"seed1": 0.2445, "seed2": 0.2431, "mean": 0.2438, "std": 0.0007, "arm_I": 0.2979},
+      "e2e_mp_tone_acc": {"seed1": 0.5132, "seed2": 0.519, "mean": 0.5161, "std": 0.0029, "arm_I": 0.4659}
+    }
+  }
+}
