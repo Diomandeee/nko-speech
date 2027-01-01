@@ -18,6 +18,11 @@ recognition on Mohamed's iPhone 16 Pro Max (Core AI, Core ML fallback).
 
 - [The research program](#the-research-program)
 - [Why N'Ko is a sharp test case](#why-nko-is-a-sharp-test-case)
+- [The idea in one page](#the-idea-in-one-page)
+- [How the experiment works](#how-the-experiment-works)
+- [How to read the paper](#how-to-read-the-paper)
+- [Glossary](#glossary)
+- [What "acoustic world model" means here](#what-acoustic-world-model-means-here)
 - [Paper 1 — *Platonic Tone*](#paper-1--platonic-tone-january-2027)
   - [Finding 1: LLMs fail structurally, not by scale](#finding-1--llms-fail-structurally-not-by-scale)
   - [Finding 2: repair the view, and a 14.86M JEPA works](#finding-2--repair-the-view-and-a-1486m-jepa-works)
@@ -69,6 +74,134 @@ Platonic Representation Hypothesis is right — representations align when each
 pipeline preserves the shared structure, and diverge when it doesn't — then
 N'Ko should show both halves cleanly: collapse under byte fallback, alignment
 once the view is repaired. It does.
+
+## The idea in one page
+
+Large models represent text and speech as vectors — lists of numbers in which
+similar meanings should end up nearby. The **Platonic Representation
+Hypothesis** (Huh et al., 2024) predicts that models trained on different
+modalities or languages converge toward *the same* geometry, up to a rotation:
+if two encoders both capture the structure of the world, their internal
+spaces should be alignable by turning one of them, with no retraining.
+Balestriero & LeCun (2026) turned that prediction into a theorem for
+Joint-Embedding Predictive Architectures (JEPAs): encoders trained to predict
+one view of a scene from another align up to rotation **when the views are
+good** — when each view preserves the structure being represented.
+
+Paper 1 tests both halves of that statement on a script where the "view" can
+be destroyed before the model ever runs. A tokenizer is the observation
+pipeline for text. If it shreds a tone-bearing unit into disconnected bytes,
+the structural invariant (which vowel carries which tone) is gone from the
+input, and no depth, width, or training compute downstream can restore it.
+That is a **bad view**, and the paper's central measurement is that everything
+downstream of a bad view fails in exactly the ways the theory predicts:
+diffuse activations, near-zero retrieval, representations that will not rotate
+into alignment — even against controls that contain no language at all.
+
+Repair the pipeline — keep each tone-bearing unit atomic — and the same
+measurements flip. A 14.86M-parameter JEPA then aligns with English at 54.75%
+raw retrieval, and a frozen speech encoder and the repaired text encoder turn
+out to be related by a single rotation worth +7.52 points of tone accuracy.
+The experiment is designed so the theory can lose at every step: there are
+negative controls (a cipher with no pretraining exposure), positive controls
+(French), calibration/test splits that keep alignment honest, and
+pre-registered gates that decide in advance what counts as success.
+
+## How the experiment works
+
+Five stages, in the order the paper runs them. Each stage's outputs are JSON
+receipts in [`receipts/paper1-rev3/`](receipts/paper1-rev3/); the claim →
+evidence map under Paper 1 below pairs every stage with its exact files.
+
+1. **Activation profiling (is the failure structural?).** Run three open
+   model families (Qwen3-8B, Qwen2.5-7B, Mistral-7B) over 100 parallel
+   English/N'Ko sentence pairs and measure per-layer entropy, L2 norm,
+   sparsity, and kurtosis. If only one model failed, it would be a checkpoint
+   quirk. All three fail the same way.
+2. **Controlled geometric audit (can a frontier model rotate into alignment?).**
+   Qwen3.5-9B-4bit over 700 human-written toned sentence pairs, five views per
+   sentence (English target, French positive control, substitution-cipher
+   negative control, untoned and toned N'Ko), five layers. Alignment is an
+   orthogonal Procrustes rotation fit **only** on a 400-sentence calibration
+   split and evaluated on 300 held-out sentences, so a high-dimensional
+   rotation cannot memorize its way to a passing score.
+3. **Text-view repair (does fixing the pipeline fix retrieval?).** Train an
+   atomic-TBU tokenizer and a dual-granularity EMA Script-JEPA with SIGReg
+   isotropy on 139,734 parallel pairs, with a v1 ablation (broken tokenizer,
+   unscaled regularization) to separate the two levers.
+4. **Zero-training cross-modal alignment (do speech and text already agree?).**
+   Freeze both encoders, fit one SVD rotation on calibration TBUs, and probe
+   tone accuracy on held-out phrases. No gradient updates anywhere — if the
+   gain appears, the geometry was already there.
+5. **End-to-end acoustic model + boundary runs (does it survive contact with
+   real training, and where does it stop?).** PAWM-JEPA over two seeds on
+   three held-out speech splits and 120 unseen Bambara speakers, followed by
+   two pre-registered boundary runs (frozen-anchor warmup; on-device student
+   distillation) whose gates were written down before they ran.
+
+## How to read the paper
+
+The PDF in [`paper/`](paper/) is a conventional 14-page research paper
+(9 sections, references, 5 appendices). A first read can go:
+
+| Step | Read | Question it answers |
+|---|---|---|
+| 1 | Abstract + §1 (contributions list) | What was claimed, in one page |
+| 2 | §3, Tables 2–3, Figures 1–3 | How bad is the LLM failure, measured how? |
+| 3 | §5, Table 5, Figure 4 | What does the repair change, number by number? |
+| 4 | §6, Table 6 | What does "aligns with zero training" actually mean here? |
+| 5 | §7, Table 7 | End-to-end speech results — including the complete table, caveats included |
+| 6 | §7.7–§8, §9 | Where the method's scope ends, and what Paper 2 takes up |
+| 7 | §2.4 + Appendix D → Table 13 | What is machine-checked, and what are the receipt hashes behind each claim? |
+
+Appendices A–C are the full audit trail (every layer, every supervision
+stage, every telemetry point); Appendix E is a one-page reproducibility
+checklist. Readers short on time can stop after step 4 and lose nothing
+essential.
+
+## Glossary
+
+- **Tone-bearing unit (TBU)** — a vowel (or syllabic nasal) together with its
+  tone, length, and nasalization marks. In N'Ko the marks are separate Unicode
+  codepoints, which is exactly what byte-fallback tokenizers split apart.
+- **Bad view / good view** — an observation pipeline that destroys / preserves
+  the structural invariant a representation is supposed to capture (here: the
+  text pipeline, via tokenization).
+- **JEPA** — Joint-Embedding Predictive Architecture: an encoder trained to
+  predict the representation of one view from another, rather than to generate
+  tokens. **SIGReg** is the Epps–Pulley characteristic-function regularizer
+  that pushes embeddings toward an isotropic Gaussian (LeJEPA).
+- **Procrustes alignment** — the closed-form orthogonal rotation that best maps
+  one embedding space onto another. Fit on calibration data only; reported on
+  held-out data.
+- **R@1 / R@5 ("recall at k")** — fraction of queries whose correct match is
+  in the top 1 / top 5 nearest neighbors. Chance R@1 here is 1/300 = 0.0033.
+- **Effective rank (erank)** — spectral measure of how many dimensions a
+  representation actually uses. Collapse shows up as erank shrinking toward
+  the number of classes.
+- **CER** — character error rate. **CTC** — connectionist temporal
+  classification, the standard loss for unsegmented speech-to-text.
+- **EMA target encoder** — a slowly averaged copy of the encoder that provides
+  prediction targets, stabilizing JEPA training.
+- **Minimal pair / minority recall** — word pairs differing only in tone, and
+  recall on the less frequent member of the pair. The hardest, most honest
+  tone metric in the paper.
+- **Frozen / zero-training** — encoder weights are not updated; only a
+  closed-form rotation (SVD) is computed. Any gain is therefore geometric,
+  not learned.
+
+## What "acoustic world model" means here
+
+Most world-model work predicts future video frames. The acoustic analogue —
+Paper 2's subject, introduced in Paper 1 §7 — predicts future *latent* speech
+representation: mask a span of syllables (120–480 ms, long enough to contain
+phrasal downstep) and predict its embedding from context, with the tone and
+segmental subspaces kept separate and the tone subspace regularized toward
+isotropy. Whether that prediction is physically meaningful is tested on the
+waveform itself: on unseen Bambara speakers, predicted tone transitions
+sharpen measured F₀ terraced contrast by 25.4%. A model cannot fake that
+number with better posteriors; the pitch has to actually be there.
+
 
 ## Paper 1 — *Platonic Tone* (January 2027)
 
