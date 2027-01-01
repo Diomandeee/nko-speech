@@ -4,62 +4,235 @@
 ![Lean 4.35.0](https://img.shields.io/badge/Lean-4.35.0-blue)
 ![Paper 1](https://img.shields.io/badge/Paper1-Platonic_Tone_rev3-informational)
 
-**Speech in, N'Ko out** — on-device tonal speech recognition for N'Ko, a living
-right-to-left tonal script of the West African Manding continuum, plus the
-research program behind it: two papers on why frontier models fail on toned
-low-resource scripts, and how to repair the view they see.
+**Speech in, N'Ko out.** This repository contains the code, primary receipts,
+and formal proofs behind a two-paper research program on tonal low-resource
+speech — and the longer project it grew out of: on-device N'Ko speech
+recognition on Mohamed's iPhone 16 Pro Max (Core AI, Core ML fallback).
 
-> **New here? Start with Paper 1 below.** Everything it claims is
-> re-derivable from the receipts in this repo — no trust required.
+> **New here?** Read this page for the program, then Paper 1. Every number
+> in the paper re-derives from the JSON receipts in this repo with
+> [`audit_receipts.py`](audit_receipts.py) — you do not have to take
+> anything on trust.
+
+## Contents
+
+- [The research program](#the-research-program)
+- [Why N'Ko is a sharp test case](#why-nko-is-a-sharp-test-case)
+- [Paper 1 — *Platonic Tone*](#paper-1--platonic-tone-january-2027)
+  - [Finding 1: LLMs fail structurally, not by scale](#finding-1--llms-fail-structurally-not-by-scale)
+  - [Finding 2: repair the view, and a 14.86M JEPA works](#finding-2--repair-the-view-and-a-1486m-jepa-works)
+  - [Finding 3: speech and text already share a tonal geometry](#finding-3--speech-and-text-already-share-a-tonal-geometry)
+  - [Finding 4: the single-speaker wall](#finding-4--the-single-speaker-wall)
+  - [Claim → evidence map](#claim--evidence-map)
+- [Paper 2 — multi-speaker scaling (companion)](#paper-2--multi-speaker-scaling-companion)
+- [Limits, stated plainly](#limits-stated-plainly)
+- [Repository map](#repository-map)
+- [Repository rules & metadata](#repository-rules--metadata)
 
 ---
 
+## The research program
+
+The program asks one question from several directions: **when does a model
+trained on a low-resource language actually represent the language, and when
+is it merely processing the artifacts of its input pipeline?**
+
+- **Paper 1 — *Platonic Tone* (this release).** Tests the Platonic
+  Representation Hypothesis on toned N'Ko text and speech. It shows a
+  measurable *bad-view collapse* in frontier LLMs, repairs the text view with
+  an atomic tokenizer and an isotropic JEPA, then shows the repaired text
+  space already aligns with frozen speech representations under one
+  closed-form rotation. It closes with two pre-registered boundary runs that
+  delimit what single-speaker fine-tuning cannot do.
+- **Paper 2 — multi-speaker acoustic world modeling (companion).** Takes the
+  wall Paper 1 hit and removes its cause: unlabeled multi-speaker Maninka and
+  Bambara audio, a JEPA trained on the unit sphere (with the boundedness
+  guarantee proved in Lean), and evaluation against zero-shot Whisper. Its
+  receipts are already in [`eval/receipts/`](eval/receipts/); the manuscript
+  follows separately.
+- **The on-device project (R0–R4).** Encoder export and on-device bench (R0),
+  labels/eval sets/word LM (R1), GPU training (R2/R3), iOS app (R4) — the
+  engineering arc that produced the frozen speech baseline Paper 1 builds on.
+
+## Why N'Ko is a sharp test case
+
+N'Ko (Unicode U+07C0–U+07FF, created by Solomana Kanté in 1949 for the
+Manding continuum — Maninka, Bambara, Jula, Mandinka) writes tone, length,
+and nasalization as combining diacritics on vowels. Change the mark and you
+change the word; hundreds of frequent minimal pairs differ only in tone, and
+spoken pitch follows phrase-level downstep (terracing).
+
+That makes the tokenizer part of the experiment. Mainstream subword
+tokenizers allocate almost no merges to N'Ko and fall back to UTF-8 bytes,
+splitting tone marks from their vowels *before any model layer runs*. If the
+Platonic Representation Hypothesis is right — representations align when each
+pipeline preserves the shared structure, and diverge when it doesn't — then
+N'Ko should show both halves cleanly: collapse under byte fallback, alignment
+once the view is repaired. It does.
+
 ## Paper 1 — *Platonic Tone* (January 2027)
 
-A 9B LLM scores at exact random chance on toned N'Ko and, after alignment,
-still loses to a substitution cipher. The cause is upstream: its tokenizer
-shreds each tone-bearing unit into byte fragments before layer 1. An atomic
-tokenizer plus a 14.86M-trainable JEPA fixes the view — and one zero-training
-SVD rotation then aligns frozen speech and text.
+*Fixing Bad-View Collapse in Low-Resource Tonal Scripts via Isotropic
+Joint-Embedding Predictive Architectures.* Mohamed Diomande, independent
+researcher. Source and generator in [`paper/`](paper/); built deterministically
+from the receipts (`python3 build_verified_paper.py` + 3× `pdflatex`, citation
+bijection 28/28).
 
-|  | Qwen3.5-9B | Script-JEPA (14.86M trainable) |
+### Finding 1 — LLMs fail structurally, not by scale
+
+Cross-family activation profiling (Qwen3-8B, Qwen2.5-7B, Mistral-7B; 100
+parallel pairs each) shows the same directional failure everywhere: N'Ko
+activation entropy +0.78 to +1.22 bits over English, mean L2 norms 2.67–3.59×
+lower. Fifty-five circuit-duplication variants on Qwen3-8B produced zero gain
+— depth cannot recover information the input view already destroyed.
+
+The controlled audit (Qwen3.5-9B-4bit, 700 human-written toned sentence pairs,
+French as positive control, a deterministic English substitution cipher as
+negative control) makes the failure precise:
+
+| Measurement | Toned N'Ko | Cipher (negative ctrl) | French (positive ctrl) |
+|---|---|---|---|
+| Tokens / sentence (tax vs English) | 138.49 (**5.39×**) | 56.67 (2.21×) | 37.78 (1.47×) |
+| Raw retrieval R@1 | **0.0033 — exact chance** | 0.0067–0.0167 | 0.20–0.81 |
+| PCA-256 Procrustes R@1, L16–L32 | **0.0933–0.1467** | 0.3367–0.5233 | 0.7133–0.8167 |
+
+Even after a supervised rotation fit on separate calibration data, toned
+N'Ko performs **2.40–5.23× worse than a meaningless cipher**. And the tone
+marks are not noise: at every layer, toned N'Ko keeps 31–70% higher effective
+rank than tone-stripped N'Ko. The pipeline scrambles real structure; it does
+not remove it.
+
+### Finding 2 — repair the view, and a 14.86M JEPA works
+
+Two components, both small:
+
+1. **Atomic tone-bearing-unit tokenization** (`labels/nko_atomic_bpe.py`).
+   Every legal multi-codepoint N'Ko cluster (vowel + nasalization + tone/length
+   mark, 160 clusters) maps bijectively to one Private Use Area codepoint
+   before BPE. Audits: 0 lone-tone tokens, 0 illegal leading-tone tokens,
+   0 consonant–tone splits, 100% round-trip (500/500 held-out sentences),
+   0.976× English token parity. The core 112-element algebra is proved
+   bijective in Lean (§2.4 of the paper).
+2. **Dual-granularity Script-JEPA** (`eval/run_p4_script_jepa.py`): 14.34M
+   inference encoder, 14.86M trainable with predictors, EMA target encoder,
+   trained on 139,734 human-written parallel pairs with scale-invariant
+   Epps–Pulley isotropy (SIGReg, after Balestriero & LeCun's LeJEPA).
+
+Result: raw cross-lingual R@1 **0.0033 → 0.5475 (164×)** with >600× fewer
+parameters than the 9B model; Procrustes R@5 0.8450; N'Ko effective rank
+8.09 → 27.76 (0.9039 parity with English). The v1 ablation (broken tokenizer,
+unscaled regularization: 0.3875 raw R@1, erank 8.09) shows both levers matter.
+
+### Finding 3 — speech and text already share a tonal geometry
+
+Freeze a two-tier w2v-BERT 2.0 speech encoder (512-D) and the Script-JEPA
+(256-D), fit **one closed-form orthogonal rotation** $R^\star_{\text{tone}} \in O(64)$
+by SVD on 26,663 calibration TBUs, and change zero weights
+(`eval/run_p3_rtone_alignment.py`):
+
+- Marked-tone probe accuracy: **78.53% → 86.05% (+7.52 pp)** on 9,234 held-out TBUs
+- Residual-logit fusion: **83.10% (+4.57 pp)**, no regression on all-TBU accuracy
+- Utterance-level retrieval is real but weaker (O(256): R@1 0.0191 vs chance
+  0.0012) — alignment lives at syllable/TBU granularity, exactly where tone is
+
+A residual-anchored acoustic world model (PAWM-JEPA) then internalizes that
+geometry end-to-end: over two seeds it improves strict marked-TBU accuracy and
+untoned CER on all three held-out splits (isolated words +15.60 pp strict tone,
+−5.41 pp CER), and transfers zero-shot to 120 unseen Bambara speakers
+(+2.79 pp lexicon validity, +25.4% sharper physical F₀ terraced contrast —
+measured on waveforms, not model outputs).
+
+### Finding 4 — the single-speaker wall
+
+Two pre-registered boundary runs close the paper, and both failed in
+instructive ways:
+
+- **Frozen-anchor warmup (v2.3b)** on 13.29 h of single-speaker speech:
+  phrasal drift eliminated, isolated-word CER halved (29.86% → 15.30%), but the
+  tonal subspace still collapsed (**erank 5.70/64 vs pre-registered gate ≥16**;
+  task cross-entropy drove the residual gate γ 0.15 → 0.0400 even at zero
+  weight decay). Seed 2 was skipped by pre-registered discipline.
+- **On-device student:** a 94.45M FastConformer distilled by pure CTC-KL from
+  random init collapsed to blank emissions (CER ≈ 1.0) — over 85% of teacher
+  frames are blank. Joint CTC + tone supervision is required; Paper 2's line
+  takes that up.
+
+You cannot tune your way out of single-speaker data. That sentence is the
+bridge to Paper 2.
+
+### Claim → evidence map
+
+| Paper claim | Receipt | Runner |
 |---|---|---|
-| Tokenizer | byte fallback — **5.39×** English tokens | atomic tone-bearing units — **0.98×** |
-| Raw retrieval R@1 | **0.0033** (chance, 1/300) | **0.5475** (164×) |
-| Aligned retrieval R@1 (L16–L32) | 9.3–14.7% vs 33.7–52.3% cipher | Procrustes R@5 84.50% |
-| Speech↔text SVD rotation | — | tone accuracy **78.53% → 86.05%** |
+| Cross-family entropy/L2 gaps | `qwen3_8b.json`, `qwen25_7b.json`, `mistral_7b.json` | `eval/brainscan_v3_mlx.py` |
+| 5.39× tax, chance retrieval, cipher control | `brainscan_v3_p1b_qwen35_9b_nicolingua.json` (+ FLORES-200 check) | `eval/brainscan_v3_p1b_mlx.py` |
+| Atomic tokenizer audits (0 splits, 0.976×) | `gate_p4_v2_script_jepa_result.json` (`tokenizer_audit`) | `labels/nko_atomic_bpe.py` |
+| Script-JEPA v1/v2 retrieval & erank | `gate_p4_script_jepa_result.json`, `gate_p4_v2_script_jepa_result.json` | `eval/run_p4_script_jepa.py` |
+| SVD bridge +7.52 pp, utterance retrieval | `gate_p3_v2_rtone_result.json` | `eval/run_p3_rtone_alignment.py` |
+| PAWM two-seed table (all metrics, caveats incl.) | `closure_stage1_dual_metrics.json`, `closure_stage2_seed2.json` | `eval/run_p2_v22_anchored_jepa.py` |
+| Unanchored ablation | `gate_p2_prod_seed1_result.json` | `eval/run_p2_pawm_jepa.py` |
+| v2.3b falsification (gate fail, γ→0.04) | `gate_p2_v23_seed1_v23b_result.json` | `eval/run_p2_v23_anchored_jepa.py` |
+| Student blank collapse | `closure_stage4_p5_student.json` | `eval/distill_p5_ane_fastconformer.py` |
+| 18 Lean theorems, zero `sorry` | `formal/NKoFormal/*.lean` (SHA-256 in paper Table 13) | `lake build` in `formal/` |
 
-**Verify it yourself (30 seconds, no training):**
+Receipts live in [`receipts/paper1-rev3/`](receipts/paper1-rev3/). Verify all
+of the above in one command:
 
 ```bash
 python3 audit_receipts.py receipts/paper1-rev3 receipts/paper1-rev3 formal/NKoFormal
 # → ALL PASS
 ```
 
-**Browse the release:**
+## Paper 2 — multi-speaker scaling (companion)
 
-- 📄 Paper source & generator — [`paper/`](paper/)
-- 🔢 Primary JSON receipts (16) — [`receipts/paper1-rev3/`](receipts/paper1-rev3/)
-- ✅ Independent audit script — [`audit_receipts.py`](audit_receipts.py)
-- 🧮 Experiment runners — [`eval/`](eval/) · tokenizer — [`labels/nko_atomic_bpe.py`](labels/nko_atomic_bpe.py)
-- ◆ Lean 4.35.0 proofs (18 theorems, zero `sorry`) — [`formal/`](formal/)
-- 🔓/🔒 What is open vs. closed, and why — [`OPEN_CLOSED_MANIFEST.md`](OPEN_CLOSED_MANIFEST.md)
-- 📚 Citation — [`CITATION.cff`](CITATION.cff)
+Paper 1 ends at a wall made of one speaker. Paper 2 removes it: JEPA training
+on unlabeled multi-speaker Maninka and Bambara, latent prediction constrained
+to the unit sphere — where the [0, 4] distance bound is proved in Lean 4
+(`formal/NKoFormal/UnitSphereJepa.lean`, first proved for Paper 1) — and
+evaluation on unseen speakers against zero-shot Whisper-small. The verbatim
+receipts are committed in [`eval/receipts/`](eval/receipts/); the manuscript
+and its own release follow Paper 1.
 
-What broke is in the paper too: on single-speaker speech the tonal subspace
-collapses (erank 5.70/64 vs a ≥16 gate) — that failure is Paper 2.
+## Limits, stated plainly
+
+From §9 of the paper, unabridged in spirit: all supervised tone benchmarks
+come from **one primary speaker** (the Bambara test is a 120-clip label-free
+probe, not an annotated benchmark); minority-tone recall remains depressed
+despite headline gains; two secondary metrics (3.58× wall-clock, +0.837 st
+terracing) rest on run logs rather than serialized JSON; v2.3b is
+single-seed by pre-registered design. The paper reports strict and lenient
+metrics side by side precisely so diacritic erasure cannot hide in an
+aggregate.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| [`paper/`](paper/) | Paper 1 rev3 LaTeX source + programmatic generator |
+| [`receipts/paper1-rev3/`](receipts/paper1-rev3/) | Paper 1's 16 primary JSON receipts |
+| [`eval/`](eval/) | Experiment runners, eval sets, and committed receipts (incl. Paper 2's) |
+| [`labels/`](labels/) | Atomic TBU tokenizer, lexicon, corpus conversion |
+| [`formal/`](formal/) | Lean 4.35.0 `NKoFormal` proofs (Paper 1 §2.4) |
+| [`lm/`](lm/) · [`tone/`](tone/) · [`lexicon/`](lexicon/) | Word LM, tone analyses, lexicon |
+| [`artifacts/manifest.json`](artifacts/manifest.json) | Checkpoints/packages by SHA-256 (fetched, never committed) |
+| [`OPEN_CLOSED_MANIFEST.md`](OPEN_CLOSED_MANIFEST.md) | What is open in this repo, what is closed by design, and why |
+| [`CITATION.cff`](CITATION.cff) · [`LICENSE`](LICENSE) | Citation metadata · MIT (code) |
+
+**Prior work this builds on:** Huh et al. (2024), the Platonic Representation
+Hypothesis · Balestriero & LeCun (2026), *Proving and Improving the Platonic
+Representation Hypothesis with JEPAs* — [arXiv:2610.39302](https://arxiv.org/abs/2610.39302)
+· Wang et al. (2026), Probability-Guided Reasoning —
+[arXiv:2612.29759](https://arxiv.org/abs/2612.29759) · Seamless Communication
+et al. (2023), w2v-BERT 2.0 · Costa-jussà et al. (2022), FLORES-200 ·
+Diarra et al. (2025), RobotsMali/bam-asr-early · Vydrin (2016), tonal
+inflection in Mande languages.
 
 ---
 
-## The project
-
-Speech-to-N'Ko on Mohamed's iPhone 16 Pro Max (Core AI, Core ML fallback),
-rebuilt from scratch in phases: **R0** encoder export + on-device bench ·
-**R1** labels, N'Ko eval sets, word LM · **R2/R3** GPU training ·
-**R4** iOS app.
+## Repository rules & metadata
 
 <details>
-<summary><strong>Repository rules & metadata</strong> (click to expand)</summary>
+<summary>Internal rules (click to expand)</summary>
 
 - **Code lands through the Foundry gate** (base repo `nko-speech`, namespace
   foundry-staging). GitHub `Diomandeee/nko-speech` is only a fast-forward
