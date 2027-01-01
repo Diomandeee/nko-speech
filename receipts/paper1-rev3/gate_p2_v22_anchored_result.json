@@ -1,0 +1,380 @@
+{
+  "version": "pawm-jepa-v2.2-anchored",
+  "seed": 42,
+  "steps": 3000,
+  "elapsed_s": 3646.7,
+  "step0_arm_I_anchor": {
+    "sets": {
+      "phrases": {
+        "e2e_all_tbu_acc": 0.8375,
+        "e2e_marked_tbu_acc": 0.877,
+        "untoned_cer_no_space": 0.0776,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 387,
+        "e2e_mp_tone_acc": 0.7778,
+        "mp_n_minority": 191,
+        "e2e_mp_minority_recall": 0.6702
+      },
+      "phrases8": {
+        "e2e_all_tbu_acc": 0.7888,
+        "e2e_marked_tbu_acc": 0.8192,
+        "untoned_cer_no_space": 0.1978,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 1425,
+        "e2e_mp_tone_acc": 0.7488,
+        "mp_n_minority": 685,
+        "e2e_mp_minority_recall": 0.673
+      },
+      "words": {
+        "e2e_all_tbu_acc": 0.756,
+        "e2e_marked_tbu_acc": 0.5684,
+        "untoned_cer_no_space": 0.2979,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 367,
+        "e2e_mp_tone_acc": 0.4659,
+        "mp_n_minority": 184,
+        "e2e_mp_minority_recall": 0.375
+      }
+    },
+    "res_scale": 0.05
+  },
+  "pawm_p2_v22_best": {
+    "step": 500,
+    "sets": {
+      "phrases": {
+        "e2e_all_tbu_acc": 0.849,
+        "e2e_marked_tbu_acc": 0.9102,
+        "untoned_cer_no_space": 0.0682,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 389,
+        "e2e_mp_tone_acc": 0.7686,
+        "mp_n_minority": 194,
+        "e2e_mp_minority_recall": 0.6598
+      },
+      "phrases8": {
+        "e2e_all_tbu_acc": 0.7978,
+        "e2e_marked_tbu_acc": 0.8668,
+        "untoned_cer_no_space": 0.1826,
+        "oracle_span_marked_acc": 0.8435,
+        "mp_n_matched": 1480,
+        "e2e_mp_tone_acc": 0.7581,
+        "mp_n_minority": 697,
+        "e2e_mp_minority_recall": 0.6671
+      },
+      "words": {
+        "e2e_all_tbu_acc": 0.7458,
+        "e2e_marked_tbu_acc": 0.7289,
+        "untoned_cer_no_space": 0.2445,
+        "oracle_span_marked_acc": 0.7222,
+        "mp_n_matched": 378,
+        "e2e_mp_tone_acc": 0.5132,
+        "mp_n_minority": 194,
+        "e2e_mp_minority_recall": 0.3247
+      }
+    },
+    "res_scale": 0.0321,
+    "erank_zseg": 3.4,
+    "erank_ztone": 2.1,
+    "cross_subspace_ortho": 0.002842,
+    "vowel_adv_acc_on_ztone": 0.4204
+  },
+  "pawm_p2_v22_final": {
+    "sets": {
+      "phrases": {
+        "e2e_all_tbu_acc": 0.8315,
+        "e2e_marked_tbu_acc": 0.8396,
+        "untoned_cer_no_space": 0.0688,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 398,
+        "e2e_mp_tone_acc": 0.7412,
+        "mp_n_minority": 201,
+        "e2e_mp_minority_recall": 0.6667
+      },
+      "phrases8": {
+        "e2e_all_tbu_acc": 0.7684,
+        "e2e_marked_tbu_acc": 0.7748,
+        "untoned_cer_no_space": 0.1728,
+        "oracle_span_marked_acc": 0.7483,
+        "mp_n_matched": 1434,
+        "e2e_mp_tone_acc": 0.7127,
+        "mp_n_minority": 672,
+        "e2e_mp_minority_recall": 0.6414
+      },
+      "words": {
+        "e2e_all_tbu_acc": 0.7748,
+        "e2e_marked_tbu_acc": 0.6285,
+        "untoned_cer_no_space": 0.2331,
+        "oracle_span_marked_acc": 0.6133,
+        "mp_n_matched": 387,
+        "e2e_mp_tone_acc": 0.5349,
+        "mp_n_minority": 200,
+        "e2e_mp_minority_recall": 0.43
+      }
+    },
+    "res_scale": 0.0199,
+    "erank_zseg": 4.06,
+    "erank_ztone": 2.21,
+    "cross_subspace_ortho": 0.002592,
+    "vowel_adv_acc_on_ztone": 0.4225
+  },
+  "history": [
+    {
+      "step": 500,
+      "elapsed_s": 602.9,
+      "metrics": {
+        "sets": {
+          "phrases": {
+            "e2e_all_tbu_acc": 0.849,
+            "e2e_marked_tbu_acc": 0.9102,
+            "untoned_cer_no_space": 0.0682,
+            "oracle_span_marked_acc": null,
+            "mp_n_matched": 389,
+            "e2e_mp_tone_acc": 0.7686,
+            "mp_n_minority": 194,
+            "e2e_mp_minority_recall": 0.6598
+          },
+          "phrases8": {
+            "e2e_all_tbu_acc": 0.7978,
+            "e2e_marked_tbu_acc": 0.8668,
+            "untoned_cer_no_space": 0.1826,
+            "oracle_span_marked_acc": 0.8435,
+            "mp_n_matched": 1480,
+            "e2e_mp_tone_acc": 0.7581,
+            "mp_n_minority": 697,
+            "e2e_mp_minority_recall": 0.6671
+          },
+          "words": {
+            "e2e_all_tbu_acc": 0.7458,
+            "e2e_marked_tbu_acc": 0.7289,
+            "untoned_cer_no_space": 0.2445,
+            "oracle_span_marked_acc": 0.7222,
+            "mp_n_matched": 378,
+            "e2e_mp_tone_acc": 0.5132,
+            "mp_n_minority": 194,
+            "e2e_mp_minority_recall": 0.3247
+          }
+        },
+        "res_scale": 0.0321,
+        "erank_zseg": 3.4,
+        "erank_ztone": 2.1,
+        "cross_subspace_ortho": 0.002842,
+        "vowel_adv_acc_on_ztone": 0.4204
+      }
+    },
+    {
+      "step": 1000,
+      "elapsed_s": 1213.8,
+      "metrics": {
+        "sets": {
+          "phrases": {
+            "e2e_all_tbu_acc": 0.8424,
+            "e2e_marked_tbu_acc": 0.8606,
+            "untoned_cer_no_space": 0.0684,
+            "oracle_span_marked_acc": null,
+            "mp_n_matched": 381,
+            "e2e_mp_tone_acc": 0.7585,
+            "mp_n_minority": 193,
+            "e2e_mp_minority_recall": 0.6788
+          },
+          "phrases8": {
+            "e2e_all_tbu_acc": 0.7815,
+            "e2e_marked_tbu_acc": 0.7948,
+            "untoned_cer_no_space": 0.1766,
+            "oracle_span_marked_acc": 0.7679,
+            "mp_n_matched": 1419,
+            "e2e_mp_tone_acc": 0.7329,
+            "mp_n_minority": 669,
+            "e2e_mp_minority_recall": 0.6532
+          },
+          "words": {
+            "e2e_all_tbu_acc": 0.7651,
+            "e2e_marked_tbu_acc": 0.6693,
+            "untoned_cer_no_space": 0.2665,
+            "oracle_span_marked_acc": 0.6546,
+            "mp_n_matched": 343,
+            "e2e_mp_tone_acc": 0.5452,
+            "mp_n_minority": 173,
+            "e2e_mp_minority_recall": 0.3642
+          }
+        },
+        "res_scale": 0.0252,
+        "erank_zseg": 3.83,
+        "erank_ztone": 2.14,
+        "cross_subspace_ortho": 0.003292,
+        "vowel_adv_acc_on_ztone": 0.4236
+      }
+    },
+    {
+      "step": 1500,
+      "elapsed_s": 1809.6,
+      "metrics": {
+        "sets": {
+          "phrases": {
+            "e2e_all_tbu_acc": 0.8433,
+            "e2e_marked_tbu_acc": 0.9054,
+            "untoned_cer_no_space": 0.0698,
+            "oracle_span_marked_acc": null,
+            "mp_n_matched": 384,
+            "e2e_mp_tone_acc": 0.7604,
+            "mp_n_minority": 192,
+            "e2e_mp_minority_recall": 0.6615
+          },
+          "phrases8": {
+            "e2e_all_tbu_acc": 0.7931,
+            "e2e_marked_tbu_acc": 0.8567,
+            "untoned_cer_no_space": 0.1739,
+            "oracle_span_marked_acc": 0.8341,
+            "mp_n_matched": 1421,
+            "e2e_mp_tone_acc": 0.7431,
+            "mp_n_minority": 666,
+            "e2e_mp_minority_recall": 0.6471
+          },
+          "words": {
+            "e2e_all_tbu_acc": 0.7784,
+            "e2e_marked_tbu_acc": 0.7226,
+            "untoned_cer_no_space": 0.2292,
+            "oracle_span_marked_acc": 0.6904,
+            "mp_n_matched": 414,
+            "e2e_mp_tone_acc": 0.5242,
+            "mp_n_minority": 211,
+            "e2e_mp_minority_recall": 0.3555
+          }
+        },
+        "res_scale": 0.0213,
+        "erank_zseg": 4.07,
+        "erank_ztone": 2.17,
+        "cross_subspace_ortho": 0.004149,
+        "vowel_adv_acc_on_ztone": 0.4233
+      }
+    },
+    {
+      "step": 2000,
+      "elapsed_s": 2408.4,
+      "metrics": {
+        "sets": {
+          "phrases": {
+            "e2e_all_tbu_acc": 0.8335,
+            "e2e_marked_tbu_acc": 0.8188,
+            "untoned_cer_no_space": 0.0709,
+            "oracle_span_marked_acc": null,
+            "mp_n_matched": 381,
+            "e2e_mp_tone_acc": 0.7507,
+            "mp_n_minority": 195,
+            "e2e_mp_minority_recall": 0.7128
+          },
+          "phrases8": {
+            "e2e_all_tbu_acc": 0.7695,
+            "e2e_marked_tbu_acc": 0.7723,
+            "untoned_cer_no_space": 0.1743,
+            "oracle_span_marked_acc": 0.7431,
+            "mp_n_matched": 1423,
+            "e2e_mp_tone_acc": 0.707,
+            "mp_n_minority": 671,
+            "e2e_mp_minority_recall": 0.6408
+          },
+          "words": {
+            "e2e_all_tbu_acc": 0.7735,
+            "e2e_marked_tbu_acc": 0.6509,
+            "untoned_cer_no_space": 0.2404,
+            "oracle_span_marked_acc": 0.6292,
+            "mp_n_matched": 373,
+            "e2e_mp_tone_acc": 0.5255,
+            "mp_n_minority": 191,
+            "e2e_mp_minority_recall": 0.3927
+          }
+        },
+        "res_scale": 0.0198,
+        "erank_zseg": 4.09,
+        "erank_ztone": 2.21,
+        "cross_subspace_ortho": 0.003216,
+        "vowel_adv_acc_on_ztone": 0.4226
+      }
+    },
+    {
+      "step": 2500,
+      "elapsed_s": 3018.7,
+      "metrics": {
+        "sets": {
+          "phrases": {
+            "e2e_all_tbu_acc": 0.8239,
+            "e2e_marked_tbu_acc": 0.8194,
+            "untoned_cer_no_space": 0.0691,
+            "oracle_span_marked_acc": null,
+            "mp_n_matched": 392,
+            "e2e_mp_tone_acc": 0.727,
+            "mp_n_minority": 197,
+            "e2e_mp_minority_recall": 0.6548
+          },
+          "phrases8": {
+            "e2e_all_tbu_acc": 0.7657,
+            "e2e_marked_tbu_acc": 0.7664,
+            "untoned_cer_no_space": 0.1726,
+            "oracle_span_marked_acc": 0.7397,
+            "mp_n_matched": 1429,
+            "e2e_mp_tone_acc": 0.7054,
+            "mp_n_minority": 668,
+            "e2e_mp_minority_recall": 0.6377
+          },
+          "words": {
+            "e2e_all_tbu_acc": 0.7723,
+            "e2e_marked_tbu_acc": 0.6304,
+            "untoned_cer_no_space": 0.2316,
+            "oracle_span_marked_acc": 0.6143,
+            "mp_n_matched": 388,
+            "e2e_mp_tone_acc": 0.5284,
+            "mp_n_minority": 198,
+            "e2e_mp_minority_recall": 0.4141
+          }
+        },
+        "res_scale": 0.0199,
+        "erank_zseg": 4.05,
+        "erank_ztone": 2.22,
+        "cross_subspace_ortho": 0.002659,
+        "vowel_adv_acc_on_ztone": 0.4225
+      }
+    },
+    {
+      "step": 3000,
+      "elapsed_s": 3646.7,
+      "metrics": {
+        "sets": {
+          "phrases": {
+            "e2e_all_tbu_acc": 0.8315,
+            "e2e_marked_tbu_acc": 0.8396,
+            "untoned_cer_no_space": 0.0688,
+            "oracle_span_marked_acc": null,
+            "mp_n_matched": 398,
+            "e2e_mp_tone_acc": 0.7412,
+            "mp_n_minority": 201,
+            "e2e_mp_minority_recall": 0.6667
+          },
+          "phrases8": {
+            "e2e_all_tbu_acc": 0.7684,
+            "e2e_marked_tbu_acc": 0.7748,
+            "untoned_cer_no_space": 0.1728,
+            "oracle_span_marked_acc": 0.7483,
+            "mp_n_matched": 1434,
+            "e2e_mp_tone_acc": 0.7127,
+            "mp_n_minority": 672,
+            "e2e_mp_minority_recall": 0.6414
+          },
+          "words": {
+            "e2e_all_tbu_acc": 0.7748,
+            "e2e_marked_tbu_acc": 0.6285,
+            "untoned_cer_no_space": 0.2331,
+            "oracle_span_marked_acc": 0.6133,
+            "mp_n_matched": 387,
+            "e2e_mp_tone_acc": 0.5349,
+            "mp_n_minority": 200,
+            "e2e_mp_minority_recall": 0.43
+          }
+        },
+        "res_scale": 0.0199,
+        "erank_zseg": 4.06,
+        "erank_ztone": 2.21,
+        "cross_subspace_ortho": 0.002592,
+        "vowel_adv_acc_on_ztone": 0.4225
+      }
+    }
+  ]
+}

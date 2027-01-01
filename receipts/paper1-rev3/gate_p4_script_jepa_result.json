@@ -1,0 +1,23 @@
+{
+  "raw": {
+    "R@1": 0.3875,
+    "R@5": 0.7125,
+    "R@10": 0.8225
+  },
+  "procrustes": {
+    "R@1": 0.38,
+    "R@5": 0.715,
+    "R@10": 0.825
+  },
+  "erank_nqo": 8.09,
+  "erank_eng": 8.34,
+  "erank_ratio": 0.9703,
+  "token_tax_vs_eng": 0.9972,
+  "mean_tokens_nqo": 35.7,
+  "mean_tokens_eng": 35.8,
+  "gate_p4_pass": true,
+  "elapsed_s": 2465.2,
+  "device": "mps",
+  "steps": 3000,
+  "batch_size": 128
+}

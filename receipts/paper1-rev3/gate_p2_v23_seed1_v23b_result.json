@@ -1,0 +1,70 @@
+{
+  "version": "pawm-jepa-v2.3b-frozen-warmup-40ms",
+  "seed": 42,
+  "steps_completed": 1500,
+  "elapsed_s": 1269.4,
+  "falsification_gate_step500": {
+    "step": 500,
+    "erank_ztone": 5.7,
+    "pass_ge_16": false,
+    "hard_stop_le_4": false
+  },
+  "step0_arm_I_anchor": {
+    "sets": {
+      "phrases": {"e2e_all_tbu_acc": 0.8372, "strict_marked_tbu_acc": 0.877, "official_clip_marked_acc": 0.8971, "untoned_cer_no_space": 0.0766, "mp_n_matched": 387, "e2e_mp_tone_acc": 0.7778, "mp_n_minority": 191, "e2e_mp_minority_recall": 0.6702},
+      "phrases8": {"e2e_all_tbu_acc": 0.7891, "strict_marked_tbu_acc": 0.8193, "official_clip_marked_acc": 0.8423, "untoned_cer_no_space": 0.1979, "mp_n_matched": 1424, "e2e_mp_tone_acc": 0.7493, "mp_n_minority": 683, "e2e_mp_minority_recall": 0.6735},
+      "words": {"e2e_all_tbu_acc": 0.7558, "strict_marked_tbu_acc": 0.5651, "official_clip_marked_acc": 0.7019, "untoned_cer_no_space": 0.2986, "mp_n_matched": 364, "e2e_mp_tone_acc": 0.467, "mp_n_minority": 185, "e2e_mp_minority_recall": 0.3838}
+    },
+    "res_scale": 0.15,
+    "pgr_marked_mean_prob": 0.698,
+    "pgr_marked_mean_rank": 1.2808
+  },
+  "best_selected_on_p8_strict": {
+    "step": 1000,
+    "sets": {
+      "phrases": {"e2e_all_tbu_acc": 0.8458, "strict_marked_tbu_acc": 0.8821, "official_clip_marked_acc": 0.9009, "untoned_cer_no_space": 0.0782, "mp_n_matched": 374, "e2e_mp_tone_acc": 0.754, "mp_n_minority": 183, "e2e_mp_minority_recall": 0.6393},
+      "phrases8": {"e2e_all_tbu_acc": 0.79, "strict_marked_tbu_acc": 0.8205, "official_clip_marked_acc": 0.8441, "untoned_cer_no_space": 0.1907, "mp_n_matched": 1383, "e2e_mp_tone_acc": 0.7404, "mp_n_minority": 653, "e2e_mp_minority_recall": 0.6631},
+      "words": {"e2e_all_tbu_acc": 0.7931, "strict_marked_tbu_acc": 0.6141, "official_clip_marked_acc": 0.7542, "untoned_cer_no_space": 0.1588, "mp_n_matched": 465, "e2e_mp_tone_acc": 0.5075, "mp_n_minority": 237, "e2e_mp_minority_recall": 0.3924}
+    },
+    "res_scale": 0.0397,
+    "pgr_marked_mean_prob": 0.706,
+    "pgr_marked_mean_rank": 1.2749,
+    "erank_zseg": 8.86,
+    "erank_ztone": 7.69,
+    "cross_subspace_ortho": 0.006329
+  },
+  "final_step": {
+    "step": 1500,
+    "elapsed_s": 1269.4,
+    "metrics": {
+      "sets": {
+        "phrases": {"e2e_all_tbu_acc": 0.8422, "strict_marked_tbu_acc": 0.8667, "official_clip_marked_acc": 0.8945, "untoned_cer_no_space": 0.0791, "mp_n_matched": 376, "e2e_mp_tone_acc": 0.7527, "mp_n_minority": 186, "e2e_mp_minority_recall": 0.6559},
+        "phrases8": {"e2e_all_tbu_acc": 0.7857, "strict_marked_tbu_acc": 0.8095, "official_clip_marked_acc": 0.8377, "untoned_cer_no_space": 0.1895, "mp_n_matched": 1418, "e2e_mp_tone_acc": 0.737, "mp_n_minority": 670, "e2e_mp_minority_recall": 0.6642},
+        "words": {"e2e_all_tbu_acc": 0.7915, "strict_marked_tbu_acc": 0.6169, "official_clip_marked_acc": 0.755, "untoned_cer_no_space": 0.153, "mp_n_matched": 474, "e2e_mp_tone_acc": 0.5211, "mp_n_minority": 246, "e2e_mp_minority_recall": 0.3902}
+      },
+      "res_scale": 0.04,
+      "pgr_marked_mean_prob": 0.6898,
+      "pgr_marked_mean_rank": 1.2856,
+      "erank_zseg": 8.0,
+      "erank_ztone": 8.38,
+      "cross_subspace_ortho": 0.006286
+    }
+  },
+  "erank_every_100": [
+    {"step": 100, "erank_zseg": 96.86, "erank_ztone": 16.43, "res_scale": 0.1497},
+    {"step": 200, "erank_zseg": 112.57, "erank_ztone": 6.01, "res_scale": 0.1164},
+    {"step": 300, "erank_zseg": 118.37, "erank_ztone": 4.44, "res_scale": 0.0886},
+    {"step": 400, "erank_zseg": 114.09, "erank_ztone": 4.79, "res_scale": 0.06},
+    {"step": 500, "erank_zseg": 77.91, "erank_ztone": 5.28, "res_scale": 0.0435},
+    {"step": 600, "erank_zseg": 36.7, "erank_ztone": 5.79, "res_scale": 0.0404},
+    {"step": 700, "erank_zseg": 20.55, "erank_ztone": 5.96, "res_scale": 0.0393},
+    {"step": 800, "erank_zseg": 13.21, "erank_ztone": 6.6, "res_scale": 0.0389},
+    {"step": 900, "erank_zseg": 10.17, "erank_ztone": 7.1, "res_scale": 0.0384},
+    {"step": 1000, "erank_zseg": 8.81, "erank_ztone": 6.98, "res_scale": 0.0397},
+    {"step": 1100, "erank_zseg": 8.27, "erank_ztone": 7.57, "res_scale": 0.0392},
+    {"step": 1200, "erank_zseg": 8.13, "erank_ztone": 7.43, "res_scale": 0.04},
+    {"step": 1300, "erank_zseg": 8.05, "erank_ztone": 7.55, "res_scale": 0.04},
+    {"step": 1400, "erank_zseg": 8.01, "erank_ztone": 7.6, "res_scale": 0.0399},
+    {"step": 1500, "erank_zseg": 8.01, "erank_ztone": 7.61, "res_scale": 0.04}
+  ]
+}

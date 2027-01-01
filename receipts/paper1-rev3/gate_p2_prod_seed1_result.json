@@ -1,0 +1,77 @@
+{
+  "step0_arm_I_anchor": {
+    "sets": {
+      "phrases": {
+        "e2e_all_tbu_acc": 0.0,
+        "e2e_marked_tbu_acc": 0.0,
+        "untoned_cer_no_space": 0.0,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 0,
+        "e2e_mp_tone_acc": 0.0,
+        "mp_n_minority": 0,
+        "e2e_mp_minority_recall": 0.0
+      },
+      "phrases8": {
+        "e2e_all_tbu_acc": 0.7887,
+        "e2e_marked_tbu_acc": 0.842,
+        "untoned_cer_no_space": 0.1978,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 1030,
+        "e2e_mp_tone_acc": 0.8078,
+        "mp_n_minority": 290,
+        "e2e_mp_minority_recall": 0.7793
+      },
+      "words": {
+        "e2e_all_tbu_acc": 0.7542,
+        "e2e_marked_tbu_acc": 0.7016,
+        "untoned_cer_no_space": 0.2979,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 220,
+        "e2e_mp_tone_acc": 0.5364,
+        "mp_n_minority": 37,
+        "e2e_mp_minority_recall": 0.4324
+      }
+    }
+  },
+  "pawm_p2_final": {
+    "sets": {
+      "phrases": {
+        "e2e_all_tbu_acc": 0.0,
+        "e2e_marked_tbu_acc": 0.0,
+        "untoned_cer_no_space": 0.0,
+        "oracle_span_marked_acc": null,
+        "mp_n_matched": 0,
+        "e2e_mp_tone_acc": 0.0,
+        "mp_n_minority": 0,
+        "e2e_mp_minority_recall": 0.0
+      },
+      "phrases8": {
+        "e2e_all_tbu_acc": 0.7664,
+        "e2e_marked_tbu_acc": 0.8101,
+        "untoned_cer_no_space": 0.174,
+        "oracle_span_marked_acc": 0.742,
+        "mp_n_matched": 1048,
+        "e2e_mp_tone_acc": 0.7576,
+        "mp_n_minority": 296,
+        "e2e_mp_minority_recall": 0.7297
+      },
+      "words": {
+        "e2e_all_tbu_acc": 0.7858,
+        "e2e_marked_tbu_acc": 0.7543,
+        "untoned_cer_no_space": 0.143,
+        "oracle_span_marked_acc": 0.6421,
+        "mp_n_matched": 304,
+        "e2e_mp_tone_acc": 0.5559,
+        "mp_n_minority": 63,
+        "e2e_mp_minority_recall": 0.4286
+      }
+    },
+    "erank_zseg": 93.62,
+    "erank_ztone": 7.33,
+    "cross_subspace_ortho": 0.010698,
+    "vowel_adv_acc_on_ztone": 0.4004
+  },
+  "seed": 42,
+  "steps": 4000,
+  "elapsed_s": 4448.9
+}
