@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Lean 4.35.0](https://img.shields.io/badge/Lean-4.35.0-blue)
-![Paper 1](https://img.shields.io/badge/Paper1-Platonic_Tone_rev4-informational)
+![Paper 1](https://img.shields.io/badge/Paper1-Platonic_Tone_rev5-informational)
 
 **Speech in, N'Ko out.** This repository contains the code, primary receipts,
 and formal proofs behind a two-paper research program on tonal low-resource
