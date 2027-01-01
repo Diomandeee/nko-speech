@@ -22,7 +22,7 @@ recognition on Mohamed's iPhone 16 Pro Max (Core AI, Core ML fallback).
   - [Finding 1: LLMs fail structurally, not by scale](#finding-1--llms-fail-structurally-not-by-scale)
   - [Finding 2: repair the view, and a 14.86M JEPA works](#finding-2--repair-the-view-and-a-1486m-jepa-works)
   - [Finding 3: speech and text already share a tonal geometry](#finding-3--speech-and-text-already-share-a-tonal-geometry)
-  - [Finding 4: the single-speaker wall](#finding-4--the-single-speaker-wall)
+  - [Finding 4: where single-speaker training reaches its limit](#finding-4--where-single-speaker-training-reaches-its-limit)
   - [Claim → evidence map](#claim--evidence-map)
 - [Paper 2 — multi-speaker scaling (companion)](#paper-2--multi-speaker-scaling-companion)
 - [Limits, stated plainly](#limits-stated-plainly)
@@ -43,9 +43,9 @@ is it merely processing the artifacts of its input pipeline?**
   an atomic tokenizer and an isotropic JEPA, then shows the repaired text
   space already aligns with frozen speech representations under one
   closed-form rotation. It closes with two pre-registered boundary runs that
-  delimit what single-speaker fine-tuning cannot do.
+  delimit the scope of single-speaker fine-tuning.
 - **Paper 2 — multi-speaker acoustic world modeling (companion).** Takes the
-  wall Paper 1 hit and removes its cause: unlabeled multi-speaker Maninka and
+  limit Paper 1 reached and removes its cause: unlabeled multi-speaker Maninka and
   Bambara audio, a JEPA trained on the unit sphere (with the boundedness
   guarantee proved in Lean), and evaluation against zero-shot Whisper. Its
   receipts are already in [`eval/receipts/`](eval/receipts/); the manuscript
@@ -142,23 +142,23 @@ untoned CER on all three held-out splits (isolated words +15.60 pp strict tone,
 (+2.79 pp lexicon validity, +25.4% sharper physical F₀ terraced contrast —
 measured on waveforms, not model outputs).
 
-### Finding 4 — the single-speaker wall
+### Finding 4 — where single-speaker training reaches its limit
 
-Two pre-registered boundary runs close the paper, and both failed in
-instructive ways:
+Two pre-registered boundary runs close the paper and delimit the scope of
+single-speaker fine-tuning:
 
 - **Frozen-anchor warmup (v2.3b)** on 13.29 h of single-speaker speech:
   phrasal drift eliminated, isolated-word CER halved (29.86% → 15.30%), but the
-  tonal subspace still collapsed (**erank 5.70/64 vs pre-registered gate ≥16**;
-  task cross-entropy drove the residual gate γ 0.15 → 0.0400 even at zero
-  weight decay). Seed 2 was skipped by pre-registered discipline.
+  tonal subspace measured **erank 5.70/64 against a pre-registered gate of
+  ≥16**; task cross-entropy drove the residual gate γ from 0.15 to 0.0400 even
+  at zero weight decay. Seed 2 was skipped by pre-registered discipline.
 - **On-device student:** a 94.45M FastConformer distilled by pure CTC-KL from
-  random init collapsed to blank emissions (CER ≈ 1.0) — over 85% of teacher
-  frames are blank. Joint CTC + tone supervision is required; Paper 2's line
-  takes that up.
+  random init produced blank emissions (CER ≈ 1.0) — over 85% of teacher
+  frames are blank, so joint CTC + tone supervision is required alongside
+  distillation. Paper 2's line takes that up.
 
-You cannot tune your way out of single-speaker data. That sentence is the
-bridge to Paper 2.
+Speaker diversity, not further tuning of the same run, is the missing
+ingredient — that is the subject of Paper 2.
 
 ### Claim → evidence map
 
@@ -172,7 +172,7 @@ bridge to Paper 2.
 | PAWM two-seed table (all metrics, caveats incl.) | `closure_stage1_dual_metrics.json`, `closure_stage2_seed2.json` | `eval/run_p2_v22_anchored_jepa.py` |
 | Unanchored ablation | `gate_p2_prod_seed1_result.json` | `eval/run_p2_pawm_jepa.py` |
 | v2.3b falsification (gate fail, γ→0.04) | `gate_p2_v23_seed1_v23b_result.json` | `eval/run_p2_v23_anchored_jepa.py` |
-| Student blank collapse | `closure_stage4_p5_student.json` | `eval/distill_p5_ane_fastconformer.py` |
+| Student blank-emission result | `closure_stage4_p5_student.json` | `eval/distill_p5_ane_fastconformer.py` |
 | 18 Lean theorems, zero `sorry` | `formal/NKoFormal/*.lean` (SHA-256 in paper Table 13) | `lake build` in `formal/` |
 
 Receipts live in [`receipts/paper1-rev3/`](receipts/paper1-rev3/). Verify all
@@ -185,7 +185,8 @@ python3 audit_receipts.py receipts/paper1-rev3 receipts/paper1-rev3 formal/NKoFo
 
 ## Paper 2 — multi-speaker scaling (companion)
 
-Paper 1 ends at a wall made of one speaker. Paper 2 removes it: JEPA training
+Paper 1 ends at the limit of single-speaker training. Paper 2 removes that
+limit: JEPA training
 on unlabeled multi-speaker Maninka and Bambara, latent prediction constrained
 to the unit sphere — where the [0, 4] distance bound is proved in Lean 4
 (`formal/NKoFormal/UnitSphereJepa.lean`, first proved for Paper 1) — and
