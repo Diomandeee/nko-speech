@@ -1188,6 +1188,13 @@ Artifact File & SHA-256 (16-char prefix) & Run / Tool & Key Verified Metadata \\
     ]:
         assert forbidden.lower() not in tex.lower(), f"Forbidden string present: {forbidden}"
 
+    # Rev5 presentation trims (tex_patches.py beside this script, if present)
+    try:
+        from tex_patches import apply_patches
+        tex = apply_patches(tex)
+    except ImportError:
+        pass
+
     # Verify 100% 1-to-1 correspondence: every Reference entry is cited in the body!
     body_part, ref_part = tex.split(r"\section*{References}", 1)
     ref_items = re.findall(r"\\item\s+([^\n]+)", ref_part)
